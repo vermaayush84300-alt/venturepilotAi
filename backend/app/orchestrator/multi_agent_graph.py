@@ -1,0 +1,390 @@
+import json
+import asyncio
+from datetime import datetime
+from typing import Dict, Any
+from langgraph.graph import StateGraph, START, END
+from backend.app.orchestrator.state import VentureState
+from backend.app.orchestrator.event_stream import event_manager
+from backend.app.database.session import SessionLocal
+from backend.app.models.analysis import AnalysisRun, AgentRun, ResearchSource
+from backend.app.agents.market_research import MarketResearchAgent
+from backend.app.agents.competitor_intelligence import CompetitorIntelligenceAgent
+from backend.app.agents.business_model import BusinessModelAgent
+from backend.app.agents.financial_intelligence import FinancialIntelligenceAgent
+from backend.app.agents.risk_analysis import RiskAnalysisAgent
+from backend.app.agents.validation_feasibility import ValidationFeasibilityAgent
+from backend.app.agents.investor_pitch import InvestorPitchAgent
+from backend.app.agents.project_execution import ProjectExecutionAgent
+
+# Helper DB update function
+def _update_agent_run_db(
+    analysis_id: str,
+    agent_name: str,
+    status: str,
+    output_data: Any = None,
+    error_message: str = None
+):
+    db = SessionLocal()
+    try:
+        agent_run = db.query(AgentRun).filter(
+            AgentRun.analysis_id == analysis_id,
+            AgentRun.agent_name == agent_name
+        ).first()
+
+        if not agent_run:
+            agent_run = AgentRun(
+                analysis_id=analysis_id,
+                agent_name=agent_name,
+                status=status,
+                started_at=datetime.utcnow()
+            )
+            db.add(agent_run)
+
+        agent_run.status = status
+        if output_data is not None:
+            agent_run.output_data = json.dumps(output_data)
+        if error_message:
+            agent_run.error_message = error_message
+        if status in ("completed", "failed"):
+            agent_run.completed_at = datetime.utcnow()
+
+        db.commit()
+    except Exception as e:
+        print(f"[DB Error in _update_agent_run_db]: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+def _save_sources_db(analysis_id: str, agent_name: str, sources: list):
+    if not sources:
+        return
+    db = SessionLocal()
+    try:
+        for s in sources:
+            source_record = ResearchSource(
+                analysis_id=analysis_id,
+                agent_name=agent_name,
+                title=s.get("title", "Research Source")[:250],
+                url=s.get("url", "https://venturepilot.ai")[:490],
+                description=s.get("description", "")
+            )
+            db.add(source_record)
+        db.commit()
+    except Exception as e:
+        print(f"[DB Error in _save_sources_db]: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+def _update_analysis_status_db(analysis_id: str, status: str, progress: int, error_msg: str = None):
+    db = SessionLocal()
+    try:
+        analysis = db.query(AnalysisRun).filter(AnalysisRun.id == analysis_id).first()
+        if analysis:
+            analysis.status = status
+            analysis.progress = progress
+            if error_msg:
+                analysis.error_message = error_msg
+            if status == "running" and not analysis.started_at:
+                analysis.started_at = datetime.utcnow()
+            elif status in ("completed", "failed"):
+                analysis.completed_at = datetime.utcnow()
+            db.commit()
+    except Exception as e:
+        print(f"[DB Error in _update_analysis_status_db]: {e}")
+        db.rollback()
+    finally:
+        db.close()
+
+
+# --- LANGGRAPH NODE IMPLEMENTATIONS ---
+
+async def context_analyzer_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    await event_manager.emit(aid, "context_analyzer", "running", 10, "Startup Context Analyzer initialized. Validating venture parameters...")
+    _update_analysis_status_db(aid, "running", 10)
+    await asyncio.sleep(0.5)
+    await event_manager.emit(aid, "orchestrator", "running", 15, "Orchestrator task planner activated. Spawning parallel Market and Competitor intelligence agents...")
+    return {
+        "overall_status": "running",
+        "progress_percentage": 15
+    }
+
+async def market_research_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "market_research", "running")
+    await event_manager.emit(aid, "market_research", "running", 20, "Market Research Agent started. Querying industry trends, TAM/SAM/SOM benchmarks...")
+
+    try:
+        result, sources = await MarketResearchAgent.run(state["startup_context"], is_demo=is_demo)
+        _update_agent_run_db(aid, "market_research", "completed", output_data=result)
+        _save_sources_db(aid, "market_research", sources)
+        await event_manager.emit(aid, "market_research", "completed", 30, "Market Research completed. Addressable market and customer segments mapped.")
+        
+        return {
+            "market_research": result,
+            "research_sources": sources,
+            "agent_statuses": {"market_research": "completed"},
+            "progress_percentage": 30
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "market_research", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "market_research", "failed", 25, f"Market Research Agent encountered an issue: {err_msg}")
+        return {"agent_statuses": {"market_research": "failed"}}
+
+async def competitor_intelligence_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "competitor_analysis", "running")
+    await event_manager.emit(aid, "competitor_analysis", "running", 25, "Competitor Intelligence Agent started. Analyzing competitor products, pricing, and moats...")
+
+    try:
+        result, sources = await CompetitorIntelligenceAgent.run(state["startup_context"], state.get("market_research"), is_demo=is_demo)
+        _update_agent_run_db(aid, "competitor_analysis", "completed", output_data=result)
+        _save_sources_db(aid, "competitor_analysis", sources)
+        await event_manager.emit(aid, "competitor_analysis", "completed", 35, "Competitor intelligence completed. Feature matrix and differentiation strategy formulated.")
+
+        return {
+            "competitor_analysis": result,
+            "research_sources": sources,
+            "agent_statuses": {"competitor_analysis": "completed"},
+            "progress_percentage": 35
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "competitor_analysis", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "competitor_analysis", "failed", 30, f"Competitor Agent error: {err_msg}")
+        return {"agent_statuses": {"competitor_analysis": "failed"}}
+
+async def business_model_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "business_model", "running")
+    await event_manager.emit(aid, "business_model", "running", 45, "Business Strategist Agent started. Synthesizing value proposition and revenue channels...")
+
+    try:
+        result = await BusinessModelAgent.run(
+            state["startup_context"],
+            state.get("market_research"),
+            state.get("competitor_analysis"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "business_model", "completed", output_data=result)
+        await event_manager.emit(aid, "business_model", "completed", 50, "Business model canvas and monetization streams established.")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["business_model"] = "completed"
+        return {
+            "business_model": result,
+            "agent_statuses": statuses,
+            "progress_percentage": 50
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "business_model", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "business_model", "failed", 45, f"Business Model Agent error: {err_msg}")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["business_model"] = "failed"
+        return {"agent_statuses": statuses}
+
+async def financial_intelligence_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "financial_analysis", "running")
+    await event_manager.emit(aid, "financial_analysis", "running", 60, "Financial Intelligence Agent started. Executing Python numerical financial models and 3-tier scenarios...")
+
+    try:
+        result = await FinancialIntelligenceAgent.run(
+            state["startup_context"],
+            state.get("business_model"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "financial_analysis", "completed", output_data=result)
+        await event_manager.emit(aid, "financial_analysis", "completed", 65, "Financial projections calculated: Break-even target and 36-month pro-forma ready.")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["financial_analysis"] = "completed"
+        return {
+            "financial_analysis": result,
+            "agent_statuses": statuses,
+            "progress_percentage": 65
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "financial_analysis", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "financial_analysis", "failed", 60, f"Financial Agent error: {err_msg}")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["financial_analysis"] = "failed"
+        return {"agent_statuses": statuses}
+
+async def risk_analysis_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "risk_analysis", "running")
+    await event_manager.emit(aid, "risk_analysis", "running", 70, "Risk Assessor Agent started. Evaluating pre-mortem failure modes and scoring risk severity...")
+
+    try:
+        result = await RiskAnalysisAgent.run(
+            state["startup_context"],
+            state.get("financial_analysis"),
+            state.get("market_research"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "risk_analysis", "completed", output_data=result)
+        await event_manager.emit(aid, "risk_analysis", "completed", 75, "Risk analysis matrix completed with prioritized safeguards.")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["risk_analysis"] = "completed"
+        return {
+            "risk_analysis": result,
+            "agent_statuses": statuses,
+            "progress_percentage": 75
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "risk_analysis", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "risk_analysis", "failed", 70, f"Risk Agent error: {err_msg}")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["risk_analysis"] = "failed"
+        return {"agent_statuses": statuses}
+
+async def validation_feasibility_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "validation_analysis", "running")
+    await event_manager.emit(aid, "validation_analysis", "running", 80, "Validation & Feasibility Agent started. Constructing customer discovery questions and MVP experiments...")
+
+    try:
+        result = await ValidationFeasibilityAgent.run(
+            state["startup_context"],
+            state.get("market_research"),
+            state.get("risk_analysis"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "validation_analysis", "completed", output_data=result)
+        await event_manager.emit(aid, "validation_analysis", "completed", 85, "Validation kit established. Assumptions and interview questionnaires generated.")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["validation_analysis"] = "completed"
+        return {
+            "validation_analysis": result,
+            "agent_statuses": statuses,
+            "progress_percentage": 85
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "validation_analysis", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "validation_analysis", "failed", 80, f"Validation Agent error: {err_msg}")
+        statuses = dict(state.get("agent_statuses", {}))
+        statuses["validation_analysis"] = "failed"
+        return {"agent_statuses": statuses}
+
+async def investor_pitch_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "pitch_outline", "running")
+    await event_manager.emit(aid, "pitch_outline", "running", 88, "Pitch Deck Architect Agent started. Assembling 12-slide venture narrative outline...")
+
+    try:
+        result = await InvestorPitchAgent.run(
+            state["startup_context"],
+            state.get("market_research"),
+            state.get("competitor_analysis"),
+            state.get("business_model"),
+            state.get("financial_analysis"),
+            state.get("validation_analysis"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "pitch_outline", "completed", output_data=result)
+        await event_manager.emit(aid, "pitch_outline", "completed", 92, "12-slide pitch deck narrative outline completed.")
+        return {
+            "pitch_outline": result,
+            "agent_statuses": {"pitch_outline": "completed"},
+            "progress_percentage": 92
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "pitch_outline", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "pitch_outline", "failed", 88, f"Pitch Agent error: {err_msg}")
+        return {"agent_statuses": {"pitch_outline": "failed"}}
+
+async def project_execution_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    is_demo = state.get("is_demo", False)
+    _update_agent_run_db(aid, "execution_roadmap", "running")
+    await event_manager.emit(aid, "execution_roadmap", "running", 90, "Roadmap Planner Agent started. Constructing 90-day sprint backlog and milestones...")
+
+    try:
+        result = await ProjectExecutionAgent.run(
+            state["startup_context"],
+            state.get("business_model"),
+            state.get("validation_analysis"),
+            is_demo=is_demo
+        )
+        _update_agent_run_db(aid, "execution_roadmap", "completed", output_data=result)
+        await event_manager.emit(aid, "execution_roadmap", "completed", 96, "90-day milestone sprint roadmap generated.")
+        return {
+            "execution_roadmap": result,
+            "agent_statuses": {"execution_roadmap": "completed"},
+            "progress_percentage": 96
+        }
+    except Exception as e:
+        err_msg = str(e)
+        _update_agent_run_db(aid, "execution_roadmap", "failed", error_message=err_msg)
+        await event_manager.emit(aid, "execution_roadmap", "failed", 90, f"Execution Agent error: {err_msg}")
+        return {"agent_statuses": {"execution_roadmap": "failed"}}
+
+async def final_report_node(state: VentureState) -> Dict[str, Any]:
+    aid = state["analysis_id"]
+    now_str = datetime.utcnow().isoformat()
+    _update_analysis_status_db(aid, "completed", 100)
+    await event_manager.emit(aid, "orchestrator", "completed", 100, "VenturePilot AI Multi-Agent analysis completed successfully! Full blueprint generated.")
+    return {
+        "overall_status": "completed",
+        "progress_percentage": 100,
+        "completed_at": now_str
+    }
+
+
+# --- BUILD STATE GRAPH ---
+
+def create_venture_graph():
+    graph = StateGraph(VentureState)
+
+    # Add Nodes
+    graph.add_node("context_analyzer", context_analyzer_node)
+    graph.add_node("market_research", market_research_node)
+    graph.add_node("competitor_analysis", competitor_intelligence_node)
+    graph.add_node("business_model", business_model_node)
+    graph.add_node("financial_analysis", financial_intelligence_node)
+    graph.add_node("risk_analysis", risk_analysis_node)
+    graph.add_node("validation_analysis", validation_feasibility_node)
+    graph.add_node("pitch_outline", investor_pitch_node)
+    graph.add_node("execution_roadmap", project_execution_node)
+    graph.add_node("final_report", final_report_node)
+
+    # Edges
+    graph.add_edge(START, "context_analyzer")
+    # Fan-out to parallel market & competitor agents
+    graph.add_edge("context_analyzer", "market_research")
+    graph.add_edge("context_analyzer", "competitor_analysis")
+    
+    # Fan-in to business model
+    graph.add_edge("market_research", "business_model")
+    graph.add_edge("competitor_analysis", "business_model")
+
+    # Sequential dependent pipeline
+    graph.add_edge("business_model", "financial_analysis")
+    graph.add_edge("financial_analysis", "risk_analysis")
+    graph.add_edge("risk_analysis", "validation_analysis")
+
+    # Fan-out to parallel pitch deck and roadmap
+    graph.add_edge("validation_analysis", "pitch_outline")
+    graph.add_edge("validation_analysis", "execution_roadmap")
+
+    # Fan-in to final report
+    graph.add_edge("pitch_outline", "final_report")
+    graph.add_edge("execution_roadmap", "final_report")
+    graph.add_edge("final_report", END)
+
+    return graph.compile()
+
+venture_orchestrator_graph = create_venture_graph()
