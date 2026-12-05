@@ -8,6 +8,9 @@ Audit and stabilization pass: 2026-12-05. Scope covered the existing frontend ro
 - FastAPI and Pydantic backend with SQLAlchemy persistence.
 - Existing local database is SQLite; the deployment blueprint provisions PostgreSQL. This preserves the repository's local setup while honoring the production persistence requirement.
 - Gemini uses the official `google-genai` SDK. The observed `from google import genai` traceback is consistent with the package being absent from, or mismatched with, the Python environment launching the backend; the dependency and environment instructions are now explicit.
+- The StartupPilot chat and Chrome page assistant now use the local Ollama provider (`qwen2.5:3b` by default), so those assistant requests do not call Gemini. Gemini remains in the separate research/document and analysis pipelines.
+- Startup document viability evaluation for extracted text now also uses local Ollama structured output. Image OCR still uses Gemini Vision, and Gemini embeddings remain optional for indexing uploaded documents.
+- The local assistant is tuned for more careful answers with a lower sampling temperature, an 8k context window, arithmetic/source/uncertainty guidance, and longer request timeouts. These changes reduce guessing but cannot guarantee correctness.
 - The prior workflow used LangGraph even though the upgrade prompt prohibited it. It now has a local Python orchestrator.
 
 ## Stabilization and implementation completed

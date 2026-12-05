@@ -83,6 +83,15 @@ class Settings:
     AI_TIMEOUT_SECONDS: int = int(os.getenv("AI_TIMEOUT_SECONDS", "25"))
     MAX_RETRIES: int = int(os.getenv("MAX_RETRIES", "0"))
 
+    # Local assistant provider. The Chrome extension sends the selected page
+    # context to this backend; Ollama handles the answer without Gemini.
+    ASSISTANT_PROVIDER: str = os.getenv("ASSISTANT_PROVIDER", "ollama").strip().lower()
+    OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+    OLLAMA_TIMEOUT_SECONDS: int = int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "180"))
+    OLLAMA_TEMPERATURE: float = float(os.getenv("OLLAMA_TEMPERATURE", "0.15"))
+    OLLAMA_NUM_CTX: int = int(os.getenv("OLLAMA_NUM_CTX", "8192"))
+
     @staticmethod
     def validate_startup() -> None:
         if settings.APP_ENV == "production":
@@ -90,9 +99,9 @@ class Settings:
                 raise RuntimeError("Set a random JWT_SECRET (or SECRET_KEY) of at least 32 characters before starting in production.")
             if settings.DATABASE_URL.startswith("sqlite:"):
                 raise RuntimeError("Production requires a persistent database; configure DATABASE_URL.")
-            if not settings.GEMINI_API_KEY.strip() or settings.GEMINI_API_KEY.lower().startswith(("replace_", "your_")):
+            if settings.ASSISTANT_PROVIDER != "ollama" and (not settings.GEMINI_API_KEY.strip() or settings.GEMINI_API_KEY.lower().startswith(("replace_", "your_"))):
                 raise RuntimeError("Set GEMINI_API_KEY before starting in production.")
-            if settings.GEMINI_MODEL not in settings.ALLOWED_GEMINI_MODELS:
+            if settings.ASSISTANT_PROVIDER != "ollama" and settings.GEMINI_MODEL not in settings.ALLOWED_GEMINI_MODELS:
                 raise RuntimeError("GEMINI_MODEL must be one of the supported models configured by this application.")
             if not settings.FRONTEND_URL.startswith("https://") or not settings.BACKEND_URL.startswith("https://"):
                 raise RuntimeError("Production FRONTEND_URL and BACKEND_URL must use HTTPS origins.")

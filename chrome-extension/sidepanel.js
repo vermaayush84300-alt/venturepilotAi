@@ -58,7 +58,7 @@ async function saveBackend() {
   const token = document.getElementById("authToken").value.trim();
   await chrome.storage.local.set({ [STORAGE_API]: url.origin, [STORAGE_APP]: appUrl.origin, [STORAGE_TOKEN]: token });
   document.getElementById("openWebsite").href = appUrl.origin;
-  setStatus("Backend URL saved. API keys stay on the backend.");
+  setStatus("Backend saved. Page analysis uses the local assistant model configured on that backend.");
 }
 
 async function readCurrentPage() {
@@ -88,7 +88,7 @@ async function ask(question, context = pageContext) {
   sendButton.disabled = true;
   chat.push({ role: "user", content: question });
   renderChat();
-  setStatus("Waiting for StartupPilot AI…");
+  setStatus("Waiting for the local StartupPilot assistant…");
   try {
     const response = await fetch(`${root}${API_SUFFIX}`, {
       method: "POST", headers: {
@@ -107,7 +107,7 @@ async function ask(question, context = pageContext) {
       throw new Error(detail || `Backend request failed (${response.status}).`);
     }
     chat.push({ role: "assistant", content: body.reply });
-    setStatus(`Answered with ${body.model || "Gemini"}.`);
+    setStatus(`Answered with local model ${body.model || "Ollama"}.`);
   } catch (error) {
     chat.push({ role: "assistant", content: `Request failed: ${error.message}` });
     setStatus(error.message || "Connection failed.", true);

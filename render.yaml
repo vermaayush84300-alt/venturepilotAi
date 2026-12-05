@@ -23,6 +23,18 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: ASSISTANT_PROVIDER
+        value: ollama
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        value: qwen2.5:3b
+      - key: OLLAMA_TIMEOUT_SECONDS
+        value: 180
+      - key: OLLAMA_TEMPERATURE
+        value: 0.15
+      - key: OLLAMA_NUM_CTX
+        value: 8192
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: APP_ENV

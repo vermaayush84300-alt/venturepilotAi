@@ -96,8 +96,8 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
     const abortController = new AbortController();
-    // The backend may retry one transient Gemini 5xx/network failure.
-    const timeoutId = window.setTimeout(() => abortController.abort(), 45000);
+    // The local model may need extra time on its first load.
+    const timeoutId = window.setTimeout(() => abortController.abort(), 210000);
 
     try {
       const res = await fetch(`${API_BASE_URL}/assistant/chat`, {
@@ -111,7 +111,6 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
           message: textToSend,
           history: messages.slice(-12).map(({ sender, message }) => ({ role: sender, content: message })),
           response_style: localStorage.getItem("vp_ai_response_style") || "balanced",
-          model: localStorage.getItem("vp_ai_model") || undefined,
           startup_context: startupName ? `Startup: ${startupName}` : "",
         }),
       });
@@ -127,7 +126,7 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
           },
         ]);
       } else {
-        let detail = "The AI request failed. Check your connection and Gemini configuration.";
+        let detail = "The local AI request failed. Check that Ollama is running and its model is installed.";
         try {
           const body = await res.json();
           const rawDetail = body?.detail;
@@ -317,7 +316,7 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
                 <div className="p-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-2 shadow-xs">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
                   <span className="text-[11px] text-slate-600 font-medium">
-                    Getting a concise Gemini response…
+                    Thinking with the local AI model…
                   </span>
                 </div>
               </div>

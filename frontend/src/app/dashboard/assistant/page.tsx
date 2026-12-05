@@ -120,7 +120,6 @@ export default function AssistantPage() {
           message: text.trim(),
           history: history.slice(-12).map(({ role, content }) => ({ role, content })),
           response_style: localStorage.getItem("vp_ai_response_style") || "balanced",
-          model: localStorage.getItem("vp_ai_model") || undefined,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -165,7 +164,7 @@ export default function AssistantPage() {
       <section className="flex min-h-[68vh] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700"><Bot size={21}/></span>
-          <div><h1 className="font-semibold text-slate-900">StartupPilot AI Assistant</h1><p className="text-xs text-slate-500">Startup planning with your Gemini configuration</p></div>
+          <div><h1 className="font-semibold text-slate-900">StartupPilot AI Assistant</h1><p className="text-xs text-slate-500">Local startup assistant powered by Ollama</p></div>
         </header>
         <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
           {!active?.messages.length && <div className="mx-auto max-w-2xl py-10 text-center"><h2 className="text-xl font-semibold text-slate-900">What are you working on?</h2><p className="mt-2 text-sm text-slate-500">Ask about your market, business plan, finances, risks, or next steps.</p><div className="mt-6 flex flex-wrap justify-center gap-2">{["Help me size my market", "Review my startup idea", "Draft a 90-day roadmap", "Explain startup unit economics"].map((prompt) => <button key={prompt} onClick={() => { if (!active) createConversation(); setInput(prompt); }} className="rounded-full border border-slate-200 px-3 py-2 text-xs text-slate-700 hover:border-indigo-300 hover:bg-indigo-50">{prompt}</button>)}</div></div>}

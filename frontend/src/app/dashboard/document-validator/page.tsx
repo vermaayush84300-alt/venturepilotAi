@@ -27,14 +27,17 @@ import { useToast } from "@/components/ui/Toast";
 import { API_BASE_URL } from "@/services/api";
 
 interface ValidationEvaluation {
-  verdict: string;
-  score: number;
-  summary: string;
-  strengths: string[];
-  concerns: string[];
-  market_fit_rating: string;
-  execution_difficulty: string;
-  recommendations: string[];
+  status?: string;
+  message?: string;
+  verdict?: string;
+  score?: number | null;
+  score_rationale?: string;
+  summary?: string;
+  strengths?: string[];
+  concerns?: string[];
+  market_fit_rating?: string;
+  execution_difficulty?: string;
+  recommendations?: string[];
 }
 
 export default function DocumentValidatorPage() {
@@ -488,9 +491,9 @@ export default function DocumentValidatorPage() {
               {/* Verdict Card */}
               <div
                 className={`p-5 rounded-2xl border shadow-xs ${
-                  evaluation.score >= 80
+                  (evaluation.score ?? 0) >= 80
                     ? "bg-emerald-50/60 border-emerald-200 text-emerald-950"
-                    : evaluation.score >= 65
+                    : (evaluation.score ?? 0) >= 65
                     ? "bg-amber-50/60 border-amber-200 text-amber-950"
                     : "bg-rose-50/60 border-rose-200 text-rose-950"
                 }`}
@@ -498,33 +501,34 @@ export default function DocumentValidatorPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider opacity-70 block">
-                      AI Viability Verdict
+                      Startup Document Assessment
                     </span>
-                    <h3 className="text-lg font-extrabold mt-0.5">{evaluation.verdict}</h3>
+                    <h3 className="text-lg font-extrabold mt-0.5">{evaluation.verdict || "Assessment unavailable"}</h3>
                   </div>
                   <div className="text-right">
-                    <span className="text-3xl font-black">{evaluation.score}</span>
-                    <span className="text-xs opacity-70"> / 100</span>
+                    <span className="text-3xl font-black">{evaluation.score ?? "—"}</span>
+                    <span className="text-xs opacity-70"> / 100 evidence score</span>
                   </div>
                 </div>
-                <p className="text-xs mt-3 leading-relaxed opacity-90">{evaluation.summary}</p>
+                <p className="text-xs mt-3 leading-relaxed opacity-90">{evaluation.summary || evaluation.message || "The document could not be evaluated. Please try again."}</p>
+                {evaluation.status === "evaluated" && <p className="text-[11px] mt-2 leading-relaxed opacity-75"><strong>Score basis:</strong> {evaluation.score_rationale || "This score reflects supporting detail in the document, not the company's probability of success."}</p>}
 
-                <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-black/10 text-xs">
+                {evaluation.status === "evaluated" && <div className="grid grid-cols-2 gap-2 mt-4 pt-3 border-t border-black/10 text-xs">
                   <div>
                     <span className="text-[10px] uppercase font-bold opacity-70 block">Market Fit</span>
-                    <strong className="font-semibold">{evaluation.market_fit_rating}</strong>
+                    <strong className="font-semibold">{evaluation.market_fit_rating || "Insufficient Evidence"}</strong>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold opacity-70 block">
                       Execution Difficulty
                     </span>
-                    <strong className="font-semibold">{evaluation.execution_difficulty}</strong>
+                    <strong className="font-semibold">{evaluation.execution_difficulty || "Not assessed"}</strong>
                   </div>
-                </div>
+                </div>}
               </div>
 
               {/* Strengths & Concerns */}
-              <Card>
+              {evaluation.status === "evaluated" && <Card>
                 <CardContent className="p-5 space-y-4">
                   <div>
                     <h4 className="text-xs font-bold text-emerald-700 flex items-center gap-1.5 mb-2">
@@ -532,7 +536,7 @@ export default function DocumentValidatorPage() {
                       Key Startup Strengths
                     </h4>
                     <ul className="space-y-1.5 text-xs text-slate-700">
-                      {evaluation.strengths.map((s, idx) => (
+                      {(evaluation.strengths || []).map((s, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0" />
                           <span>{s}</span>
@@ -547,7 +551,7 @@ export default function DocumentValidatorPage() {
                       Critical Concerns & Gaps
                     </h4>
                     <ul className="space-y-1.5 text-xs text-slate-700">
-                      {evaluation.concerns.map((c, idx) => (
+                      {(evaluation.concerns || []).map((c, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
                           <span>{c}</span>
@@ -562,7 +566,7 @@ export default function DocumentValidatorPage() {
                       Recommended Next Actions
                     </h4>
                     <ul className="space-y-1.5 text-xs text-slate-700">
-                      {evaluation.recommendations.map((r, idx) => (
+                      {(evaluation.recommendations || []).map((r, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <ArrowRight className="w-3.5 h-3.5 text-indigo-500 mt-0.5 shrink-0" />
                           <span>{r}</span>
@@ -571,7 +575,7 @@ export default function DocumentValidatorPage() {
                     </ul>
                   </div>
                 </CardContent>
-              </Card>
+              </Card>}
             </div>
           )}
         </div>

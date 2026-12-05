@@ -31,7 +31,7 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [themePreference, setThemePreference] = useState("light");
   const [currencyPreference, setCurrencyPreference] = useState("INR");
-  const [aiModel, setAiModel] = useState("gemini-3.8-flash");
+  const [localAiModel, setLocalAiModel] = useState("qwen2.5:3b");
   const [responseStyle, setResponseStyle] = useState("balanced");
   const [connectionState, setConnectionState] = useState<"idle" | "checking" | "connected" | "error">("idle");
   const [connectionMessage, setConnectionMessage] = useState("");
@@ -39,8 +39,10 @@ export default function SettingsPage() {
   useEffect(() => {
     setThemePreference(localStorage.getItem("vp_theme") || "light");
     setCurrencyPreference(localStorage.getItem("vp_currency") || "INR");
-    setAiModel(localStorage.getItem("vp_ai_model") || "gemini-3.8-flash");
     setResponseStyle(localStorage.getItem("vp_ai_response_style") || "balanced");
+    void fetch(`${API_BASE_URL}/assistant/status`).then((response) => response.json()).then((body) => {
+      if (body.provider === "ollama" && body.model) setLocalAiModel(body.model);
+    }).catch(() => undefined);
     const fetchProfile = async () => {
       try {
         const data = await api.getProfile();
@@ -56,7 +58,7 @@ export default function SettingsPage() {
     fetchProfile();
   }, []);
 
-  const testGemini = async () => {
+  const testLocalAI = async () => {
     setConnectionState("checking");
     setConnectionMessage("");
     try {
@@ -66,15 +68,12 @@ export default function SettingsPage() {
           "Content-Type": "application/json",
           ...(localStorage.getItem("vp_access_token") ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` } : {}),
         },
-        body: JSON.stringify({ model: aiModel }),
+        body: JSON.stringify({}),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         const detail = typeof body.detail === "string" ? body.detail : body.detail?.message;
-        const code = body.detail?.code;
-        if (code === "quota" || response.status === 429) setConnectionMessage("Quota exceeded. Check the Gemini API project and usage limits.");
-        else if (code === "invalid_key" || response.status === 401) setConnectionMessage("Invalid Gemini API key. Update GEMINI_API_KEY in the backend environment.");
-        else setConnectionMessage(detail || "Connection failed. Check the backend and model configuration.");
+        setConnectionMessage(detail || "Ollama connection failed. Check that Ollama is running and the configured local model is installed.");
         setConnectionState("error");
         return;
       }
@@ -82,7 +81,7 @@ export default function SettingsPage() {
       setConnectionMessage(`Connected successfully with ${body.model}.`);
     } catch {
       setConnectionState("error");
-      setConnectionMessage("Connection failed. Verify the backend URL and network connection.");
+      setConnectionMessage("Connection failed. Verify the backend URL and that Ollama is running on the backend computer.");
     }
   };
 
@@ -231,12 +230,8 @@ export default function SettingsPage() {
                 </select>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <div><p className="text-xs font-semibold text-slate-800">Gemini model</p><p className="text-[11px] text-slate-500">Choose a supported model for Assistant requests.</p></div>
-                <select value={aiModel} onChange={(e) => { setAiModel(e.target.value); localStorage.setItem("vp_ai_model", e.target.value); }} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
-                  <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
-                  <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
-                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite</option>
-                </select>
+                <div><p className="text-xs font-semibold text-slate-800">Local assistant model</p><p className="text-[11px] text-slate-500">Runs through Ollama on the computer hosting your backend.</p></div>
+                <span className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">{localAiModel}</span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-semibold text-slate-800">AI response style</p><p className="text-[11px] text-slate-500">Set the default tone for assistant replies.</p></div>
@@ -260,11 +255,11 @@ export default function SettingsPage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base flex items-center gap-2"><Cpu className="w-4 h-4 text-brand-600"/>Gemini connection</CardTitle>
-              <CardDescription className="text-xs">Checks the backend's Gemini API key without showing or returning it.</CardDescription>
+              <CardTitle className="text-base flex items-center gap-2"><Cpu className="w-4 h-4 text-brand-600"/>Local AI connection</CardTitle>
+              <CardDescription className="text-xs">Checks the local Ollama model used by the assistant and Chrome extension.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button type="button" size="sm" isLoading={connectionState === "checking"} onClick={testGemini}>Test Gemini connection</Button>
+              <Button type="button" size="sm" isLoading={connectionState === "checking"} onClick={testLocalAI}>Test local AI connection</Button>
               {connectionMessage && <p role="status" className={`text-xs ${connectionState === "connected" ? "text-emerald-700" : "text-rose-700"}`}>{connectionMessage}</p>}
             </CardContent>
           </Card>
@@ -318,7 +313,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-slate-500">Phase 2 Target:</span>
-                  <strong className="text-brand-600">Gemini API + LangGraph</strong>
+                  <strong className="text-brand-600">Local Ollama assistant + Python agent runner</strong>
               </div>
             </CardContent>
           </Card>

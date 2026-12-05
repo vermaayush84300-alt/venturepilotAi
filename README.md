@@ -1,10 +1,12 @@
 # StartupPilot AI
 
-StartupPilot is a startup planning workspace built with Next.js, FastAPI, SQLAlchemy, and the official Google GenAI Python SDK. This repository includes live Gemini features, clearly labeled demo data, document-grounded research, editable finance calculations, customer clustering, and runtime request monitoring.
+StartupPilot is a startup planning workspace built with Next.js, FastAPI, and SQLAlchemy. The chat assistant runs a local Ollama model and can analyze a webpage through its Chrome side panel without sending that chat to Gemini. Other research and analysis modules can use Gemini when configured.
 
 ## What works today
 
 - **AI workspace:** eight startup analysis agents run through a Python orchestrator. Independent market and competitor research runs concurrently; dependent agents run in order. Failed agents are reported as partial/failed and can be retried individually.
+- **Assistant and Chrome:** chat uses the locally hosted `qwen2.5:3b` model through Ollama. The optional Chrome side panel reads a page only when you choose an action and sends its text to the configured backend/local model.
+- **Document validation:** extracted text from PDF, DOCX, TXT, MD, CSV, and JSON uploads is evaluated by the local Ollama model. Image OCR/vision evaluation still uses Gemini Vision.
 - **Gemini:** server-side API integration using `google-genai`. The Gemini key must stay in the backend environment; never use a `NEXT_PUBLIC_` key.
 - **AI Research:** PDF, DOCX, TXT, MD, CSV, and JSON documents are extracted, chunked, indexed with Gemini embeddings, and retrieved by project before Gemini answers. PNG/JPG/WEBP notes can be transcribed and assessed with Gemini Vision. Source passage citations, research history, and Markdown exports are available. Research is limited to uploaded project documents; web research is not part of this RAG endpoint.
 - **Financial Planning:** forecasts and scenarios are calculated from editable assumptions, including fixed costs, acquisition spend, variable costs, customer life, and conversion. Outputs are estimates, not verified results.
@@ -20,7 +22,8 @@ The feature audit and remaining limitations are documented in [PROJECT_AUDIT.md]
 |---|---|
 | Frontend | Next.js 14, React, TypeScript, Tailwind CSS, Recharts |
 | Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy |
-| AI | Google GenAI SDK (`google-genai`), Gemini generation and embeddings |
+| Assistant | Ollama local model (`qwen2.5:3b` by default) |
+| Other AI features | Google GenAI SDK (`google-genai`), Gemini generation and embeddings |
 | Local database | Existing SQLite database (`venturepilot.db`) |
 | Production database | PostgreSQL through `DATABASE_URL` |
 
@@ -39,7 +42,17 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-Add `GEMINI_API_KEY` to `backend/.env`, then start the API:
+To use the local assistant, install Ollama and start it with the configured model:
+
+Install [Ollama for Windows](https://ollama.com/download/windows), then download the assistant model once:
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+Ollama for Windows runs in the background. Keep it running while using the assistant. If the local endpoint is not available, start `ollama serve`. The default backend URL is `http://127.0.0.1:11434`. For the assistant alone, a Gemini key is not required. Other market/document analysis features still use Gemini and need `GEMINI_API_KEY` if you want those modules enabled.
+
+Start the API in another terminal:
 
 ```powershell
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
@@ -55,7 +68,7 @@ npm run dev
 
 Open `http://localhost:3000`. API docs are at `http://127.0.0.1:8000/docs` and the database-backed health check is `/api/v1/health`.
 
-If startup reports `cannot import name 'genai' from 'google'`, install the project dependency in the same Python environment used to launch Uvicorn:
+If a Gemini-powered analysis feature reports `cannot import name 'genai' from 'google'`, install the project dependency in the same Python environment used to launch Uvicorn:
 
 ```powershell
 python -m pip install --upgrade google-genai
@@ -66,7 +79,7 @@ Do not install the unrelated `google` package. Confirm `python` and `python -m p
 
 ## Environment and deployment
 
-Use [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example), and [DEPLOYMENT.md](DEPLOYMENT.md). For Vercel, set `NEXT_PUBLIC_API_BASE_URL` to the deployed API URL plus `/api/v1`. For Render/Railway, configure `GEMINI_API_KEY`, a persistent PostgreSQL `DATABASE_URL`, a strong `JWT_SECRET`, HTTPS `FRONTEND_URL` and `BACKEND_URL`, and exact `CORS_ORIGINS` in the provider's secret settings.
+Use [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example), and [DEPLOYMENT.md](DEPLOYMENT.md). For Vercel, set `NEXT_PUBLIC_API_BASE_URL` to the deployed API URL plus `/api/v1`. For Render/Railway, configure a reachable Ollama service URL for chat, a persistent PostgreSQL `DATABASE_URL`, a strong `JWT_SECRET`, HTTPS `FRONTEND_URL` and `BACKEND_URL`, and exact `CORS_ORIGINS`. Set `GEMINI_API_KEY` only if you also want the Gemini-dependent research/analysis modules.
 
 The Render blueprint is [render.yaml](render.yaml). The backend Docker image is [backend/Dockerfile](backend/Dockerfile). Never commit `.env` files or credentials.
 
@@ -81,7 +94,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-CI runs backend unit tests and frontend lint, type checking, and production build. Gemini network calls are not made by the unit tests.
+CI runs backend unit tests and frontend lint, type checking, and production build. Network model calls are not made by the unit tests.
 
 ## Current limitations
 
