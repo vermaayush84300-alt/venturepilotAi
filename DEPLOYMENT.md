@@ -37,6 +37,8 @@ The root `.env.example` and `.env.production.example` are compatibility template
 
 The repository includes `render.yaml` with a persistent PostgreSQL database. Review the database plan and its cost/retention terms before creating resources. In Render, set the prompted secrets and origins:
 
+The backend is pinned to Python 3.11.9 with `.python-version` and in the Blueprint. If deploying an existing manually configured service, confirm its runtime is **Python 3** and set `PYTHON_VERSION=3.11.9`, Build Command to `pip install -r backend/requirements.txt`, and Start Command to `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`. Set the service root directory to the repository root. Save these settings and trigger a new deploy. The supplied screenshot shows Render selecting its Python 3.14.10 default, so the existing service may not be applying this repository's Blueprint settings.
+
 - `GEMINI_API_KEY`: optional secret from Google AI Studio for Gemini-dependent research and analysis modules; local assistant chat does not use it.
 - `OLLAMA_BASE_URL`: URL reachable from the backend service for your Ollama instance. The local default `http://127.0.0.1:11434` works only when Ollama runs on the same computer as the backend. Use an appropriately secured endpoint for a remote deployment.
 - `OLLAMA_MODEL`: installed model name, default `qwen2.5:3b`.
