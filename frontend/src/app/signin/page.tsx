@@ -3,8 +3,9 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Rocket, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Rocket } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { API_BASE_URL } from "@/services/api";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function SignInPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("http://127.0.0.1:8001/api/v1/auth/login", {
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -45,13 +46,9 @@ export default function SignInPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-flex items-center gap-2.5 mb-4 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-            <Rocket className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-slate-900 tracking-tight text-2xl">
-            Venture<span className="text-indigo-600">Pilot</span> AI
-          </span>
+        <Link href="/" aria-label="StartupPilot home" className="mb-4 inline-flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 text-white"><Rocket className="h-5 w-5" /></span>
+          <span className="font-bold text-lg tracking-tight text-slate-900">Startup<span className="text-indigo-600">Pilot</span></span>
         </Link>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">
           Sign in to your account
@@ -148,10 +145,10 @@ export default function SignInPage() {
               onClick={() => {
                 login("mock-token-ayush", {
                   id: "00000000-0000-0000-0000-000000000001",
-                  full_name: "Ayush Sharma",
+                  full_name: "Ayush Verma",
                   email: "ayush@venturepilot.ai",
-                  default_currency: "USD",
-                  default_country: "United States",
+                  default_currency: "INR",
+                  default_country: "India",
                 });
                 router.push("/dashboard");
               }}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +20,7 @@ import {
   CheckCheck,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { API_BASE_URL } from "@/services/api";
 
 interface HeaderProps {
   onOpenMobileMenu?: () => void;
@@ -44,9 +45,9 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     try {
-      const res = await fetch("http://127.0.0.1:8001/api/v1/notifications", {
+      const res = await fetch(`${API_BASE_URL}/notifications`, {
         headers: { "x-user-id": user?.id || "" }
       });
       if (res.ok) {
@@ -57,17 +58,17 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
     } catch (e) {
       // Ignore background notification fetch errors
     }
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 15000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [fetchNotifications]);
 
   const markAllAsRead = async () => {
     try {
-      await fetch("http://127.0.0.1:8001/api/v1/notifications/mark-all-read", {
+      await fetch(`${API_BASE_URL}/notifications/mark-all-read`, {
         method: "PUT",
         headers: { "x-user-id": user?.id || "" }
       });
@@ -109,12 +110,12 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
           <Menu className="w-5 h-5" />
         </button>
 
-        {/* Welcome message */}
+        {/* Current page heading */}
         <div>
-          <h1 className="text-base font-semibold text-slate-900 tracking-tight hidden sm:block">
+          <h1 className="hidden text-base font-semibold tracking-tight text-slate-900 sm:block">
             Dashboard
           </h1>
-          <p className="text-xs text-slate-500 hidden sm:block">
+          <p className="hidden text-xs text-slate-500 sm:block">
             AI Multi-Agent Startup Platform
           </p>
         </div>

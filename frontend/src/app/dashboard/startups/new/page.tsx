@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/services/api";
@@ -79,12 +79,19 @@ export default function CreateStartupWizard() {
     startup_idea: "",
     industry: "AI/ML",
     target_audience: "",
-    country: "United States",
+    country: "India",
     business_type: "B2B" as BusinessType,
     available_budget: 10000,
-    currency: "USD",
+    currency: "INR",
     startup_stage: "Idea" as StartupStage,
   });
+
+  useEffect(() => {
+    const preferredCurrency = localStorage.getItem("vp_currency");
+    if (preferredCurrency && CURRENCIES.some((currency) => currency.value === preferredCurrency)) {
+      setFormData((current) => ({ ...current, currency: preferredCurrency }));
+    }
+  }, []);
 
   // Validation Errors
   const [errors, setErrors] = useState<Record<string, string>>({});

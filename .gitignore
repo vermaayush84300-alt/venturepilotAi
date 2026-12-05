@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/.next-codex/
+frontend/out/
+frontend/build/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Environment variables & secrets
+.env.*
+!.env.example
+!.env.production.example
+!backend/.env.example
+!frontend/.env.example
+.env
+.env.local
+backend/.env
+frontend/.env.local
+*.pem
+
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

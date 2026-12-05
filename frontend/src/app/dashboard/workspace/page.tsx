@@ -55,10 +55,10 @@ function WorkspaceContent() {
 
   // Analysis State
   const [analysisId, setAnalysisId] = useState<string | null>(null);
-  const [status, setStatus] = useState<"none" | "running" | "completed" | "failed">("none");
+  const [status, setStatus] = useState<"none" | "running" | "completed" | "partial" | "failed">("none");
   const [progress, setProgress] = useState(0);
-  const [mode, setMode] = useState<"live" | "demo">("demo");
-  const [agentStatuses, setAgentStatuses] = useState<Record<string, "waiting" | "running" | "completed" | "failed">>({
+  const [mode, setMode] = useState<"live" | "demo">("live");
+  const [agentStatuses, setAgentStatuses] = useState<Record<string, "waiting" | "running" | "completed" | "partial" | "failed">>({
     market_research: "waiting",
     competitor_analysis: "waiting",
     business_model: "waiting",
@@ -108,7 +108,7 @@ function WorkspaceContent() {
         unsubscribeStreamRef.current();
       }
     };
-  }, [searchParams]);
+  }, [searchParams, toastError]);
 
   // Load latest analysis when selectedProjectId changes
   useEffect(() => {
@@ -121,7 +121,7 @@ function WorkspaceContent() {
           setAnalysisId(latest.analysis_id);
           setStatus(latest.status as any);
           setProgress(latest.progress || 0);
-          setMode(latest.mode || "demo");
+          setMode(latest.mode || "live");
 
           // Load results and agents
           const fullData = await api.getAnalysisResults(latest.analysis_id);
@@ -159,6 +159,8 @@ function WorkspaceContent() {
     }
 
     loadLatest();
+  // connectStream and resetAgentStatuses only call stable state setters and update a ref.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProjectId]);
 
   const resetAgentStatuses = () => {
@@ -186,7 +188,7 @@ function WorkspaceContent() {
 
         if (event.agent_name === "orchestrator") {
           setProgress(event.progress);
-          if (event.status === "completed" || event.status === "failed") {
+          if (event.status === "completed" || event.status === "partial" || event.status === "failed") {
             setStatus(event.status);
             // Fetch final results
             api.getAnalysisResults(aid).then((data) => {
@@ -194,7 +196,7 @@ function WorkspaceContent() {
               if (data.sources) setSources(data.sources);
             });
           }
-        } else if (event.agent_name && agentStatuses[event.agent_name] !== undefined) {
+        } else if (event.agent_name && AGENT_NAME_MAP[event.agent_name]) {
           setAgentStatuses((prev) => ({
             ...prev,
             [event.agent_name]: event.status,
@@ -362,11 +364,11 @@ function WorkspaceContent() {
           <span>
             {mode === "demo" ? (
               <>
-                <strong className="text-slate-800">Demo Mode Active:</strong> Uses structured FarmConnect AI benchmark dataset. Guaranteed 100% reliable execution for judge presentations without requiring API keys.
+                <strong className="text-slate-800">Demo Mode Active:</strong> Uses a fixed illustrative benchmark dataset. Results are examples, not live research or verified startup data.
               </>
             ) : (
               <>
-                <strong className="text-slate-800">Live Gemini Mode Active:</strong> Executes real-time calls to Google Gemini 1.5 Pro and web research adapters with structured JSON validation.
+                <strong className="text-slate-800">Live Gemini Mode Active:</strong> Executes real-time calls to the configured Gemini model and research adapters with structured JSON validation.
               </>
             )}
           </span>
@@ -382,7 +384,7 @@ function WorkspaceContent() {
       </div>
 
       {/* Progress Bar & Status Pill */}
-      {(status === "running" || status === "completed" || progress > 0) && (
+      {(status === "running" || status === "completed" || status === "partial" || progress > 0) && (
         <div className="space-y-2 p-4 bg-white rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="flex items-center gap-2 text-slate-700">
@@ -394,8 +396,10 @@ function WorkspaceContent() {
               ) : status === "completed" ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  All 8 Intelligence Agents Completed!
+                  All requested agents completed.
                 </>
+              ) : status === "partial" ? (
+                <><AlertCircle className="w-4 h-4 text-amber-600" />Analysis is partial. Check source requirements in agent cards.</>
               ) : (
                 <>
                   <AlertCircle className="w-4 h-4 text-rose-600" />
@@ -411,6 +415,8 @@ function WorkspaceContent() {
               className={`h-full transition-all duration-500 rounded-full ${
                 status === "completed"
                   ? "bg-emerald-500"
+                  : status === "partial"
+                  ? "bg-amber-500"
                   : status === "failed"
                   ? "bg-rose-500"
                   : "bg-gradient-to-r from-brand-600 to-indigo-500"
@@ -584,6 +590,7 @@ function WorkspaceContent() {
           agentName={AGENT_NAME_MAP[selectedModalAgent] || selectedModalAgent}
           data={results[selectedModalAgent]}
           sources={sources.filter((s) => s.agent_name === selectedModalAgent)}
+          isDemo={mode === "demo"}
         />
       )}
     </div>

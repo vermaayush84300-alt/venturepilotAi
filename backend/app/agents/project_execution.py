@@ -23,7 +23,7 @@ class ProjectExecutionAgent:
         stage = context.get("startup_stage", "Idea")
 
         prompt = f"""
-You are the Project Execution Agent for VenturePilot AI.
+You are the Project Execution Agent for StartupPilot AI.
 Convert the strategy for '{name}' into an actionable 90-day execution roadmap.
 
 Startup: {name}

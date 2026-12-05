@@ -28,7 +28,7 @@ class BusinessModelAgent:
             diff_str = f"Competitor Gaps Identified: {json.dumps(competitor_intel['differentiation_strategy'])}"
 
         prompt = f"""
-You are the Business Strategist Agent for VenturePilot AI.
+You are the Business Strategist Agent for StartupPilot AI.
 Design an actionable business model canvas, revenue engines, and pricing tiers for:
 
 Startup: {name}

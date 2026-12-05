@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -27,11 +27,12 @@ import {
   Sliders,
 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { API_BASE_URL, api } from "@/services/api";
 
 export default function StartupIntelligenceDashboard() {
   const params = useParams();
   const router = useRouter();
-  const projectId = params?.projectId as string;
+  const projectId = params?.id as string;
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
@@ -41,37 +42,39 @@ export default function StartupIntelligenceDashboard() {
 
   // Editable BMC state
   const [canvasBlocks, setCanvasBlocks] = useState<Record<string, string[]>>({
-    customer_segments: ["Mid-sized commercial growers", "Regional grocery and restaurant distributors"],
-    value_propositions: ["AI-optimized direct produce pricing", "Guaranteed 48hr regional cold-chain transport"],
-    channels: ["Direct sales outbound", "Regional farming cooperatives", "B2B mobile web platform"],
-    customer_relationships: ["Dedicated regional account reps", "Automated IoT telemetry dashboards"],
-    revenue_streams: ["5% marketplace take-rate on transacted GMV", "SaaS predictive yield intelligence subscription ($499/mo)"],
-    key_resources: ["Machine learning yield prediction models", "Regional logistics distribution partnerships"],
-    key_activities: ["Algorithm training on satellite NDVI imagery", "Grower relationship management"],
-    key_partnerships: ["Cold-storage warehouses", "Regional agriculture extension offices"],
-    cost_structure: ["Cloud GPU training & inference compute", "Field verification agronomists", "Payment processing fees"],
+    customer_segments: [], value_propositions: [], channels: [], customer_relationships: [],
+    revenue_streams: [], key_resources: [], key_activities: [], key_partnerships: [], cost_structure: [],
   });
 
   // Financial Simulator State
   const [finSim, setFinSim] = useState({
-    product_price: 499,
-    expected_customers: 120,
-    conversion_rate: 4.5,
-    monthly_expenses: 15000,
-    initial_investment: 80000,
-    growth_rate: 8.0,
+    product_price: 0,
+    expected_customers: 0,
+    conversion_rate: 0,
+    monthly_expenses: 0,
+    initial_investment: 0,
+    growth_rate: 0,
   });
   const [simResults, setSimResults] = useState<any>(null);
+
+  const currency = data?.project?.currency || "INR";
+  const formatMoney = (value: number) => new Intl.NumberFormat(undefined, {
+    style: "currency", currency, maximumFractionDigits: 0,
+  }).format(Number(value || 0));
 
   // Fetch all intelligence data
   useEffect(() => {
     async function loadData() {
       if (!projectId) return;
       try {
-        const res = await fetch(`http://127.0.0.1:8001/api/v1/intelligence/${projectId}/data`);
-        if (res.ok) {
-          const json = await res.json();
-          setData(json);
+        const json = await api.getIntelligenceData(projectId);
+        setData(json);
+        if (json.saved_artifacts?.financial_plan?.result) setSimResults(json.saved_artifacts.financial_plan.result);
+          setFinSim((current) => ({
+            ...current,
+            ...(json.saved_artifacts?.financial_plan?.assumptions || {}),
+            initial_investment: json.saved_artifacts?.financial_plan?.assumptions?.initial_investment ?? json.project?.available_budget ?? current.initial_investment,
+          }));
 
           // If custom canvas saved
           if (json.saved_artifacts?.business_model) {
@@ -90,7 +93,6 @@ export default function StartupIntelligenceDashboard() {
               cost_structure: bm.cost_structure || [],
             });
           }
-        }
       } catch (e) {
         console.error(e);
       } finally {
@@ -101,36 +103,21 @@ export default function StartupIntelligenceDashboard() {
   }, [projectId]);
 
   // Recalculate deterministic finances
-  const runSimCalculation = async () => {
+  const runSimCalculation = useCallback(async () => {
     try {
-      const res = await fetch(`http://127.0.0.1:8001/api/v1/intelligence/${projectId}/calculate-finances`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(finSim),
+      const result = await api.calculateFinances(projectId, finSim);
+      setSimResults(result);
+      await api.saveArtifact(projectId, "financial_plan", {
+        currency, assumptions: finSim, result,
       });
-      if (res.ok) {
-        const result = await res.json();
-        setSimResults(result);
-      }
     } catch (e) {
       console.error("Finance calc error", e);
     }
-  };
-
-  useEffect(() => {
-    if (projectId) runSimCalculation();
-  }, [projectId, finSim]);
+  }, [finSim, projectId, currency]);
 
   const saveCanvas = async () => {
     try {
-      await fetch(`http://127.0.0.1:8001/api/v1/intelligence/${projectId}/artifact`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          artifact_type: "business_model",
-          data: canvasBlocks,
-        }),
-      });
+      await api.saveArtifact(projectId, "business_model", canvasBlocks);
       alert("Business Model Canvas changes saved!");
     } catch (e) {
       console.error(e);
@@ -170,7 +157,7 @@ export default function StartupIntelligenceDashboard() {
         {/* Download Deliverables */}
         <div className="flex items-center gap-2">
           <a
-            href={`http://127.0.0.1:8001/api/v1/exports/${projectId}/pitch-deck.pptx`}
+            href={`${API_BASE_URL}/exports/${projectId}/pitch-deck.pptx`}
             className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition"
           >
             <Download className="w-3.5 h-3.5 text-indigo-600" />
@@ -178,7 +165,7 @@ export default function StartupIntelligenceDashboard() {
           </a>
 
           <a
-            href={`http://127.0.0.1:8001/api/v1/exports/${projectId}/blueprint.pdf`}
+            href={`${API_BASE_URL}/exports/${projectId}/blueprint.pdf`}
             className="flex items-center gap-1.5 px-3 py-2 bg-indigo-600 rounded-xl text-xs font-semibold text-white hover:bg-indigo-700 shadow-xs transition"
           >
             <FileText className="w-3.5 h-3.5" />
@@ -228,25 +215,25 @@ export default function StartupIntelligenceDashboard() {
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Market Opportunity</span>
               <p className="text-xl font-bold text-slate-900 mt-1">
-                {outputs.market_research?.tam?.value || "$12.8 Billion"}
+                {outputs.market_research?.tam?.value || outputs.market_research?.tam?.size || "Not available"}
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                SAM: {outputs.market_research?.sam?.value || "$2.4B"} • SOM: {outputs.market_research?.som?.value || "$140M"}
+                SAM: {outputs.market_research?.sam?.value || "Not available"} • SOM: {outputs.market_research?.som?.value || "Not available"}
               </p>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Break-Even Timeline</span>
               <p className="text-xl font-bold text-emerald-600 mt-1">
-                {simResults?.breakeven_months > 0 ? `${simResults.breakeven_months} Months` : "14 Months"}
+                {simResults ? (simResults.breakeven_months > 0 ? `${simResults.breakeven_months} Months` : "Not reached") : "Not calculated"}
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Gross Margin: {simResults?.gross_margin_percent || 78}%
+                {simResults ? `Operating margin: ${simResults.operating_margin_percent}%` : "Enter assumptions to calculate"}
               </p>
             </div>
             <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Overall Feasibility Score</span>
-              <p className="text-xl font-bold text-indigo-600 mt-1">8.5 / 10</p>
-              <p className="text-[11px] text-slate-500 mt-1">High problem-solution alignment in beachhead sector</p>
+              <p className="text-xl font-bold text-indigo-600 mt-1">{outputs.validation_analysis?.overall_score ?? "Not assessed"}</p>
+              <p className="text-[11px] text-slate-500 mt-1">{outputs.validation_analysis?.feasibility_summary || "Run an analysis to assess feasibility"}</p>
             </div>
           </div>
 
@@ -259,17 +246,15 @@ export default function StartupIntelligenceDashboard() {
               <div>
                 <h4 className="text-xs font-semibold text-slate-800 mb-2">Core Opportunities</h4>
                 <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-                  <li>Rapidly digitizing regional B2B demand with legacy broker fatigue.</li>
-                  <li>High willingness to pay for automated compliance and supply transparency.</li>
-                  <li>Significant early margin expansion through volume-based tiering.</li>
+                  {(outputs.market_research?.opportunities || []).map((item: string, index: number) => <li key={index}>{item}</li>)}
+                  {!outputs.market_research?.opportunities?.length && <li>Research has not identified opportunities yet.</li>}
                 </ul>
               </div>
               <div>
                 <h4 className="text-xs font-semibold text-slate-800 mb-2">Strategic Mitigations</h4>
                 <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-                  <li>Launch with 15 pilot customers on no-risk upfront trial.</li>
-                  <li>Build sticky workflow integrations before expanding outbound sales.</li>
-                  <li>Keep operating burn low until reaching initial unit-economic positive cashflow.</li>
+                  {(outputs.risk_analysis?.mitigation_strategy || []).map((item: string, index: number) => <li key={index}>{item}</li>)}
+                  {!outputs.risk_analysis?.mitigation_strategy?.length && <li>No mitigations available yet.</li>}
                 </ul>
               </div>
             </div>
@@ -367,12 +352,12 @@ export default function StartupIntelligenceDashboard() {
               Dynamic Financial Simulator & Unit Economics
             </h3>
             <p className="text-xs text-slate-500 mb-4">
-              All calculations run deterministically via backend arithmetic (no LLM hallucination). Adjust parameters to see real-time forecast updates.
+              Enter your assumptions, then calculate an illustrative forecast. Values are based on your inputs and are not verified business results.
             </p>
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <div>
-                <label className="text-[10px] font-semibold text-slate-500 uppercase">Product Price ($)</label>
+                <label className="text-[10px] font-semibold text-slate-500 uppercase">Product Price ({currency})</label>
                 <input
                   type="number"
                   value={finSim.product_price}
@@ -400,7 +385,7 @@ export default function StartupIntelligenceDashboard() {
                 />
               </div>
               <div>
-                <label className="text-[10px] font-semibold text-slate-500 uppercase">Monthly Expenses ($)</label>
+                <label className="text-[10px] font-semibold text-slate-500 uppercase">Monthly Expenses ({currency})</label>
                 <input
                   type="number"
                   value={finSim.monthly_expenses}
@@ -409,7 +394,7 @@ export default function StartupIntelligenceDashboard() {
                 />
               </div>
               <div>
-                <label className="text-[10px] font-semibold text-slate-500 uppercase">Initial CapEx ($)</label>
+                <label className="text-[10px] font-semibold text-slate-500 uppercase">Starting Capital ({currency})</label>
                 <input
                   type="number"
                   value={finSim.initial_investment}
@@ -428,6 +413,9 @@ export default function StartupIntelligenceDashboard() {
                 />
               </div>
             </div>
+            <button type="button" onClick={runSimCalculation} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+              <Calculator className="h-4 w-4" /> Calculate forecast
+            </button>
           </div>
 
           {/* Forecast Cards */}
@@ -435,22 +423,22 @@ export default function StartupIntelligenceDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
                 <span className="text-[10px] font-semibold text-slate-400 uppercase">Projected Annual Revenue</span>
-                <p className="text-xl font-bold text-slate-900 mt-1">${simResults.annual_revenue.toLocaleString()}</p>
+                <p className="text-xl font-bold text-slate-900 mt-1">{formatMoney(simResults.annual_revenue)}</p>
               </div>
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Projected Gross Profit</span>
-                <p className={`text-xl font-bold mt-1 ${simResults.gross_profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                  ${simResults.gross_profit.toLocaleString()}
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">Projected Operating Profit</span>
+                <p className={`text-xl font-bold mt-1 ${simResults.operating_profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                  {formatMoney(simResults.operating_profit)}
                 </p>
               </div>
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Gross Margin</span>
-                <p className="text-xl font-bold text-indigo-600 mt-1">{simResults.gross_margin_percent}%</p>
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">Operating Margin</span>
+                <p className="text-xl font-bold text-indigo-600 mt-1">{simResults.operating_margin_percent}%</p>
               </div>
               <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-                <span className="text-[10px] font-semibold text-slate-400 uppercase">Break-Even Point</span>
+                <span className="text-[10px] font-semibold text-slate-400 uppercase">Operating Break-Even</span>
                 <p className="text-xl font-bold text-amber-600 mt-1">
-                  {simResults.breakeven_months > 0 ? `${simResults.breakeven_months} Mos` : "Revise Costs"}
+                  {simResults.breakeven_months > 0 ? `Month ${simResults.breakeven_months}` : "Not in 12 months"}
                 </p>
               </div>
             </div>
@@ -508,68 +496,15 @@ export default function StartupIntelligenceDashboard() {
       {activeTab === "roadmap" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <span className="text-xs font-bold text-indigo-700">Days 1 - 30</span>
-                <span className="text-[10px] font-semibold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded">Discovery</span>
+            {(outputs.execution_roadmap?.milestones || []).map((milestone: any, index: number) => (
+              <div key={index} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                <p className="text-xs font-bold text-indigo-700">{milestone.days_range}</p>
+                <h4 className="mt-2 text-base font-semibold text-slate-900">{milestone.title}</h4>
+                <p className="mt-2 text-sm text-slate-600">{milestone.description}</p>
+                <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">{(milestone.deliverables || []).map((item: string, itemIndex: number) => <li key={itemIndex}>{item}</li>)}</ul>
               </div>
-              <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                  <span>Interview 15 target buyers & commercial growers</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                  <span>Design low-fidelity Figma prototype</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Secure 3 non-binding letters of intent (LOIs)</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <span className="text-xs font-bold text-purple-700">Days 31 - 60</span>
-                <span className="text-[10px] font-semibold bg-purple-50 text-purple-600 px-2 py-0.5 rounded">Pilot Build</span>
-              </div>
-              <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Deploy minimal functional MVP release</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Onboard initial 5 beta commercial pilots</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Track weekly active user retention & friction points</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <span className="text-xs font-bold text-teal-700">Days 61 - 90</span>
-                <span className="text-[10px] font-semibold bg-teal-50 text-teal-600 px-2 py-0.5 rounded">Scale Launch</span>
-              </div>
-              <ul className="mt-3 space-y-2 text-xs text-slate-600">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Public commercial launch with paid tiers</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Begin scalable inbound content marketing engine</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />
-                  <span>Prepare seed pitch deck for venture capital meetings</span>
-                </li>
-              </ul>
-            </div>
+            ))}
+            {!outputs.execution_roadmap?.milestones?.length && <p className="text-sm text-slate-600">No execution roadmap has been generated for this startup yet.</p>}
           </div>
         </div>
       )}
@@ -590,20 +525,15 @@ export default function StartupIntelligenceDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                <tr>
-                  <td className="py-2.5 font-bold">Legacy Agricultural Brokers</td>
-                  <td>Direct</td>
-                  <td>Longstanding buyer networks</td>
-                  <td>Opaque 35% markups, manual pen & paper</td>
-                  <td className="text-emerald-600 font-semibold">10x faster execution, 8% fee</td>
-                </tr>
-                <tr>
-                  <td className="py-2.5 font-bold">Generic B2B Marketplaces</td>
-                  <td>Indirect</td>
-                  <td>High domain authority</td>
-                  <td>Lack cold-chain perishability telemetry</td>
-                  <td className="text-emerald-600 font-semibold">Deep specialized vertical workflows</td>
-                </tr>
+                {[...(outputs.competitor_analysis?.direct_competitors || []).map((item: any) => ({ ...item, type: "Direct" })), ...(outputs.competitor_analysis?.indirect_competitors || []).map((item: any) => ({ ...item, type: "Indirect" }))].map((item: any, index: number) => (
+                  <tr key={index}>
+                    <td className="py-2.5 font-bold">{item.name || "Unnamed competitor"}</td><td>{item.type}</td>
+                    <td>{Array.isArray(item.strengths) ? item.strengths.join("; ") : item.strengths || item.description || "Not available"}</td>
+                    <td>{Array.isArray(item.weaknesses) ? item.weaknesses.join("; ") : item.weaknesses || "Not established"}</td>
+                    <td className="text-emerald-600 font-semibold">{outputs.competitor_analysis?.differentiation_strategy?.join("; ") || "Not assessed"}</td>
+                  </tr>
+                ))}
+                {!outputs.competitor_analysis?.direct_competitors?.length && !outputs.competitor_analysis?.indirect_competitors?.length && <tr><td className="py-3" colSpan={5}>No competitor research is available for this startup yet.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -615,22 +545,17 @@ export default function StartupIntelligenceDashboard() {
         <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900">Market Opportunity Analysis</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-indigo-600 uppercase">TAM</span>
-              <p className="text-xl font-bold text-slate-900 mt-1">$28.4 Billion</p>
-              <p className="text-[11px] text-slate-500 mt-1">Total digital agricultural transactions worldwide by 2030.</p>
-            </div>
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-indigo-600 uppercase">SAM</span>
-              <p className="text-xl font-bold text-slate-900 mt-1">$4.6 Billion</p>
-              <p className="text-[11px] text-slate-500 mt-1">North American regional fresh food wholesale supply chains.</p>
-            </div>
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <span className="text-[10px] font-bold text-indigo-600 uppercase">SOM</span>
-              <p className="text-xl font-bold text-slate-900 mt-1">$185 Million</p>
-              <p className="text-[11px] text-slate-500 mt-1">Target 4% capture across beachhead regions over 36 months.</p>
-            </div>
+            {(["tam", "sam", "som"] as const).map((key) => {
+              const item = outputs.market_research?.[key] || {};
+              return <div key={key} className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <span className="text-[10px] font-bold text-indigo-600 uppercase">{key}</span>
+                <p className="text-xl font-bold text-slate-900 mt-1">{item.value || item.size || "Not available"}</p>
+                <p className="text-[11px] text-slate-500 mt-1">{item.methodology || item.description || "No calculation details supplied"}</p>
+              </div>;
+            })}
           </div>
+          {outputs.market_research?.market_overview && <p className="text-sm leading-relaxed text-slate-700">{outputs.market_research.market_overview}</p>}
+          {(outputs.market_research?.sources || []).length > 0 && <ul className="space-y-2">{outputs.market_research.sources.map((source: any, index: number) => <li key={index}><a className="text-sm text-indigo-700 underline" href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a></li>)}</ul>}
         </div>
       )}
 
@@ -638,9 +563,9 @@ export default function StartupIntelligenceDashboard() {
       {activeTab === "pitch" && (
         <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-slate-900">12-Slide Venture Deck Outline</h3>
+            <h3 className="text-sm font-bold text-slate-900">{outputs.pitch_outline?.deck_title || "Investor pitch outline"} · {outputs.pitch_outline?.slides?.length || 0} slides</h3>
             <a
-              href={`http://127.0.0.1:8001/api/v1/exports/${projectId}/pitch-deck.pptx`}
+              href={`${API_BASE_URL}/exports/${projectId}/pitch-deck.pptx`}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 text-white rounded-xl text-xs font-semibold hover:bg-indigo-700 transition"
             >
               <Download className="w-3.5 h-3.5" />
@@ -648,16 +573,13 @@ export default function StartupIntelligenceDashboard() {
             </a>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {[
-              "1. Title & Value Hook", "2. The Market Problem", "3. Our Intelligent Solution",
-              "4. Product Architecture", "5. Market Size (TAM/SAM/SOM)", "6. Competitive Differentiation",
-              "7. Business Model & Unit Economics", "8. Go-To-Market Engine", "9. 3-Year Financial Forecast",
-              "10. Defensible Moats", "11. 90-Day Execution Roadmap", "12. Funding Ask & Milestones"
-            ].map((slide, idx) => (
-              <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800">
-                {slide}
+            {(outputs.pitch_outline?.slides || []).map((slide: any, idx: number) => (
+              <div key={idx} className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-sm text-slate-800">
+                <h4 className="font-semibold">{slide.slide_number}. {slide.title}</h4>
+                <ul className="mt-2 list-disc space-y-1 pl-5">{(slide.key_points || []).map((point: string, index: number) => <li key={index}>{point}</li>)}</ul>
               </div>
             ))}
+            {!outputs.pitch_outline?.slides?.length && <p className="text-sm text-slate-600">Run an analysis to generate this startup's deck outline. A funding slide is included only when an amount was provided.</p>}
           </div>
         </div>
       )}
@@ -667,15 +589,12 @@ export default function StartupIntelligenceDashboard() {
         <div className="p-6 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900">Customer Interview & Validation Playbook</h3>
           <div className="space-y-3">
-            {[
-              "How do you currently source regional produce during peak seasonality?",
-              "What percentage of shipments experience spoilage or arrival disputes?",
-              "If an automated platform guaranteed 48h delivery with verified provenance, what fee would you pay?",
-            ].map((q, idx) => (
+            {(outputs.validation_analysis?.customer_interview_questions || []).map((item: any, idx: number) => (
               <div key={idx} className="p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl text-xs text-indigo-900">
-                <span className="font-bold mr-2">Question {idx + 1}:</span> {q}
+                <span className="font-bold mr-2">Question {idx + 1}:</span> {typeof item === "string" ? item : item.question}
               </div>
             ))}
+            {!outputs.validation_analysis?.customer_interview_questions?.length && <p className="text-sm text-slate-600">Run an analysis to generate interview questions based on this startup's idea and audience.</p>}
           </div>
         </div>
       )}

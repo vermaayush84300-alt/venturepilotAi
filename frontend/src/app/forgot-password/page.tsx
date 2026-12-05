@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Rocket, Mail, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Mail, ArrowRight, CheckCircle2, Rocket } from "lucide-react";
+import { API_BASE_URL } from "@/services/api";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -15,7 +16,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("http://127.0.0.1:8001/api/v1/auth/forgot-password", {
+      const res = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
@@ -34,13 +35,9 @@ export default function ForgotPasswordPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <Link href="/" className="inline-flex items-center gap-2.5 mb-4 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-            <Rocket className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-slate-900 tracking-tight text-2xl">
-            Venture<span className="text-indigo-600">Pilot</span> AI
-          </span>
+        <Link href="/" aria-label="StartupPilot home" className="mb-4 inline-flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 text-white"><Rocket className="h-5 w-5" /></span>
+          <span className="font-bold text-lg tracking-tight text-slate-900">Startup<span className="text-indigo-600">Pilot</span></span>
         </Link>
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">
           Reset your password

@@ -19,7 +19,7 @@ class ProjectBase(BaseModel):
     target_audience: str = Field(..., min_length=2)
     country: str = Field(..., min_length=2, max_length=100)
     available_budget: float = Field(default=0.0, ge=0.0)
-    currency: str = Field(default="USD", max_length=10)
+    currency: str = Field(default="INR", max_length=10)
     startup_stage: str = Field(default="Idea", max_length=50)
     business_type: str = Field(default="B2B", max_length=50)
 

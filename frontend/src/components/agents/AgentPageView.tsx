@@ -17,9 +17,7 @@ import {
   ExternalLink,
   LucideIcon,
   CheckCircle2,
-  AlertCircle,
   FileText,
-  Compass,
 } from "lucide-react";
 
 interface AgentPageViewProps {
@@ -31,7 +29,8 @@ interface AgentPageViewProps {
   overview: string;
   inputs: string[];
   plannedOutputs: string[];
-  renderResult: (data: any, sources: any[]) => React.ReactNode;
+  wide?: boolean;
+  renderResult: (data: any, sources: any[], project?: Project) => React.ReactNode;
 }
 
 export function AgentPageView({
@@ -43,6 +42,7 @@ export function AgentPageView({
   overview,
   inputs,
   plannedOutputs,
+  wide = false,
   renderResult,
 }: AgentPageViewProps) {
   const router = useRouter();
@@ -53,7 +53,8 @@ export function AgentPageView({
   const [isLoading, setIsLoading] = useState(true);
   const [agentData, setAgentData] = useState<any>(null);
   const [sources, setSources] = useState<any[]>([]);
-  const [analysisStatus, setAnalysisStatus] = useState<string>("none");
+  const [analysisId, setAnalysisId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Load Projects
   useEffect(() => {
@@ -62,9 +63,9 @@ export function AgentPageView({
       try {
         const list = await api.getProjects();
         setProjects(list);
-        if (list.length > 0) {
-          setSelectedProjectId(list[0].id);
-        }
+        const requestedId = new URLSearchParams(window.location.search).get("projectId");
+        const requestedProject = list.find((project) => project.id === requestedId);
+        setSelectedProjectId(requestedProject?.id || list[0]?.id || "");
       } catch (err: any) {
         toastError(err.message || "Failed to load projects.");
       } finally {
@@ -72,7 +73,7 @@ export function AgentPageView({
       }
     }
     loadData();
-  }, []);
+  }, [toastError]);
 
   // When selected project changes, fetch its analysis
   useEffect(() => {
@@ -86,7 +87,7 @@ export function AgentPageView({
       try {
         const latest = await api.getLatestAnalysis(selectedProjectId);
         if (latest && latest.analysis_id && latest.status !== "none") {
-          setAnalysisStatus(latest.status);
+          setAnalysisId(latest.analysis_id);
           const fullResults = await api.getAnalysisResults(latest.analysis_id);
           if (fullResults.results && fullResults.results[agentKey]) {
             setAgentData(fullResults.results[agentKey]);
@@ -97,7 +98,7 @@ export function AgentPageView({
             setSources(fullResults.sources.filter((s: any) => s.agent_name === agentKey));
           }
         } else {
-          setAnalysisStatus("none");
+          setAnalysisId(null);
           setAgentData(null);
           setSources([]);
         }
@@ -112,8 +113,24 @@ export function AgentPageView({
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
+  const refreshAgent = async () => {
+    if (!analysisId) {
+      router.push(`/dashboard/workspace?projectId=${selectedProjectId}`);
+      return;
+    }
+    setIsRefreshing(true);
+    try {
+      await api.retryAgent(analysisId, agentKey);
+      router.push(`/dashboard/workspace?projectId=${selectedProjectId}`);
+    } catch (err: any) {
+      toastError(err.message || "Could not refresh this research.");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   return (
-    <div className="max-w-5xl space-y-7 pb-20">
+    <div className={`${wide ? "max-w-7xl" : "max-w-5xl"} space-y-7 pb-20`}>
       {/* Navigation & Header */}
       <div>
         <Link
@@ -174,6 +191,10 @@ export function AgentPageView({
               </span>
             </div>
             <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" className="text-sm font-semibold" onClick={refreshAgent} disabled={isRefreshing}>
+                <RotateCw className={`mr-1 h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                {isRefreshing ? "Refreshing…" : "Refresh this analysis"}
+              </Button>
               <Link href={`/dashboard/workspace?projectId=${selectedProjectId}`}>
                 <Button size="sm" variant="secondary" className="text-xs font-semibold">
                   <FileText className="w-3.5 h-3.5 mr-1" />
@@ -185,7 +206,25 @@ export function AgentPageView({
 
           {/* Render Customized Agent Output */}
           <div className="bg-white p-6 sm:p-7 rounded-2xl border border-slate-200 shadow-xs">
-            {renderResult(agentData, sources)}
+            {renderResult(agentData, sources, selectedProject)}
+            {sources.length > 0 && (
+              <section className="mt-6 border-t border-slate-200 pt-5">
+                <h3 className="mb-3 text-base font-semibold text-slate-900">Research sources</h3>
+                <ul className="space-y-2">
+                  {sources.map((source: any, index: number) => (
+                    <li key={source.url || index} className="rounded-lg border border-slate-200 p-3">
+                      {source.url ? (
+                        <a className="font-medium text-brand-700 underline" href={source.url} target="_blank" rel="noreferrer">
+                          {source.title || source.url}
+                        </a>
+                      ) : <span className="font-medium text-slate-800">{source.title || "Research source"}</span>}
+                      {source.description && <p className="mt-1 text-sm text-slate-600">{source.description}</p>}
+                      {source.retrieved_at && <p className="mt-1 text-xs text-slate-500">Retrieved {source.retrieved_at}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
         </div>
       ) : (

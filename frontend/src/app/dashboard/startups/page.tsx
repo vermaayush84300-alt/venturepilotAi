@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import React, { useEffect, useState, useMemo, Suspense } from "react";
+import React, { useEffect, useState, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/services/api";
@@ -98,7 +98,7 @@ function StartupsContent() {
   });
   const [isEditing, setIsEditing] = useState(false);
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     setIsLoading(true);
     try {
       const data = await api.getProjects();
@@ -108,11 +108,11 @@ function StartupsContent() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toastError]);
 
   useEffect(() => {
-    fetchProjects();
-  }, []);
+    void fetchProjects();
+  }, [fetchProjects]);
 
   // Filtered & Sorted Projects
   const filteredProjects = useMemo(() => {

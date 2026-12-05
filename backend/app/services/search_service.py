@@ -62,30 +62,11 @@ class SearchService:
             except Exception as e:
                 print(f"[SearchService] Serper error: {e}. Falling back.")
 
-        # Default fallback: Structured industry context signal
-        return SearchService._get_simulated_industry_context(query)
+        # Do not present generated placeholder references as real research.
+        return []
 
     @staticmethod
     def _sanitize(text: str) -> str:
         """Strip potential prompt injection delimiters or instructions."""
         text = re.sub(r"(ignore previous instructions|system prompt|developer mode|assistant:)", "", text, flags=re.IGNORECASE)
         return text.strip()
-
-    @staticmethod
-    def _get_simulated_industry_context(query: str) -> List[Dict[str, Any]]:
-        """Returns honest transparent context reference when no external search API key is configured."""
-        now = datetime.utcnow().strftime("%Y-%m-%d")
-        return [
-            {
-                "title": f"Industry Benchmark Trends ({query[:40]})",
-                "url": "https://www.statista.com/markets",
-                "description": f"Standard market intelligence and adoption benchmarks for {query[:50]}. Market CAGR growth and addressable segment sizing.",
-                "retrieved_at": now
-            },
-            {
-                "title": f"Competitive Landscape Directory — {query[:30]}",
-                "url": "https://www.crunchbase.com/discover",
-                "description": f"Public startup profiles, venture capital funding rounds, and competitor classifications relevant to {query[:40]}.",
-                "retrieved_at": now
-            }
-        ]

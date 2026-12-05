@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   MessageSquare,
   Send,
@@ -17,6 +17,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import { API_BASE_URL } from "@/services/api";
 
 interface ChatProps {
   projectId?: string;
@@ -38,11 +39,11 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const initialGreeting: Message = {
+  const initialGreeting: Message = useMemo(() => ({
     sender: "assistant",
-    message: `Hello Founder! 👋 I am your **VenturePilot Intelligence Advisor**.\n\nI can answer **any** startup question about:\n- **Market Analysis & TAM/SAM/SOM**\n- **Pricing Models & Unit Economics**\n- **Investor Pitch Strategy & Valuation**\n- **Competitive Differentiation & GTM Plans**\n- **Customer Discovery & MVP Scoping**\n\nWhat are you working on today?`,
+    message: `Hello Founder! 👋 I am your **StartupPilot Intelligence Advisor**.\n\nI can answer **any** startup question about:\n- **Market Analysis & TAM/SAM/SOM**\n- **Pricing Models & Unit Economics**\n- **Investor Pitch Strategy & Valuation**\n- **Competitive Differentiation & GTM Plans**\n- **Customer Discovery & MVP Scoping**\n\nWhat are you working on today?`,
     created_at: new Date().toISOString(),
-  };
+  }), []);
 
   // Restore chat messages from localStorage (persists when closed/exited)
   useEffect(() => {
@@ -60,7 +61,7 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
     } catch (e) {
       setMessages([initialGreeting]);
     }
-  }, [projectId]);
+  }, [projectId, initialGreeting]);
 
   // Persist messages whenever updated
   useEffect(() => {
@@ -94,17 +95,25 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
 
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
+    const abortController = new AbortController();
+    // The backend may retry one transient Gemini 5xx/network failure.
+    const timeoutId = window.setTimeout(() => abortController.abort(), 45000);
 
     try {
-      // Send to backend API
-      const targetUrl = projectId
-        ? `http://127.0.0.1:8001/api/v1/intelligence/${projectId}/chat`
-        : `http://127.0.0.1:8001/api/v1/intelligence/default/chat`;
-
-      const res = await fetch(targetUrl, {
+      const res = await fetch(`${API_BASE_URL}/assistant/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: textToSend }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(localStorage.getItem("vp_access_token") ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` } : {}),
+        },
+        signal: abortController.signal,
+        body: JSON.stringify({
+          message: textToSend,
+          history: messages.slice(-12).map(({ sender, message }) => ({ role: sender, content: message })),
+          response_style: localStorage.getItem("vp_ai_response_style") || "balanced",
+          model: localStorage.getItem("vp_ai_model") || undefined,
+          startup_context: startupName ? `Startup: ${startupName}` : "",
+        }),
       });
 
       if (res.ok) {
@@ -118,34 +127,27 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
           },
         ]);
       } else {
-        throw new Error("Backend response error");
+        let detail = "The AI request failed. Check your connection and Gemini configuration.";
+        try {
+          const body = await res.json();
+          const rawDetail = body?.detail;
+          detail = typeof rawDetail === "string" ? rawDetail : rawDetail?.message || detail;
+        } catch { /* retain the useful default */ }
+        throw new Error(detail);
       }
     } catch (err) {
-      // Comprehensive fallback knowledge advisor
-      const lower = textToSend.toLowerCase();
-      let reply = "";
-
-      if (lower.includes("tam") || lower.includes("market size") || lower.includes("sam")) {
-        reply = `**Calculating TAM / SAM / SOM:**\n1. **TAM (Total Addressable Market)**: Total global market revenue if you had 100% market share (e.g., $10B+).\n2. **SAM (Serviceable Available Market)**: The segment of TAM you can reach with your business model & geography (e.g., $1.5B).\n3. **SOM (Serviceable Obtainable Market)**: The realistic beachhead market share you can capture in Year 1–3 (e.g., 2–5% of SAM = $30M–$75M).\n\n*Top-down formula*: (Number of target customers in sector) × (Annual contract value).`;
-      } else if (lower.includes("pitch") || lower.includes("investor") || lower.includes("deck")) {
-        reply = `**Key 12-Slide Pitch Framework:**\n1. **Title & One-liner Hook**\n2. **The Problem** (Pain, cost of inaction)\n3. **Your Solution** (Value proposition)\n4. **Product Demo / Architecture**\n5. **Market Opportunity** (TAM/SAM/SOM)\n6. **Business Model** (Unit economics & pricing)\n7. **Go-To-Market Engine** (CAC & distribution)\n8. **Competitor Matrix & Defensibility**\n9. **Traction / Validation Signals**\n10. **Team & Unfair Advantage**\n11. **3-Year Financial Forecast**\n12. **The Ask** (Capital amount & milestones).`;
-      } else if (lower.includes("price") || lower.includes("pricing") || lower.includes("monetiz")) {
-        reply = `**SaaS & Startup Pricing Guidelines:**\n- **Value-based Pricing**: Charge 10%–20% of the total revenue created or cost saved for the client.\n- **Tiered Model**: Starter ($49–$99/mo), Professional ($249–$499/mo), and Custom Enterprise ($1,500+/mo).\n- **Target Unit Economics**: Ensure LTV (Lifetime Value) is at least **3x to 5x CAC** (Customer Acquisition Cost), with CAC payback period < 12 months.`;
-      } else if (lower.includes("compet") || lower.includes("differentiat") || lower.includes("moat")) {
-        reply = `**Building Competitive Defensibility (Moats):**\n1. **Network Effects**: Value increases with each new user or data point.\n2. **High Switching Costs**: Deep workflow integrations and historical analytical records.\n3. **Cost & Speed Advantage**: Automated AI workflows reducing turnaround from weeks to seconds.\n4. **Counter-Positioning**: Offer transparent, flexible pricing that legacy competitors cannot match without destroying their own margins.`;
-      } else {
-        reply = `**Strategic Analysis for "${textToSend}":**\n\n1. **Core Priority**: Focus on validating willingness to pay with 10–15 target customer interviews before major code expansion.\n2. **Unit Economics**: Keep your gross margin above 70% and verify that customer payback occurs within 12 months.\n3. **GTM Action**: Launch a single regional or vertical beachhead to build referenceable case studies before scaling paid acquisition.\n\nWould you like me to draft an investor pitch slide, survey questions, or a 90-day execution milestone for this?`;
-      }
-
       setMessages((prev) => [
         ...prev,
         {
           sender: "assistant",
-          message: reply,
+          message: abortController.signal.aborted
+            ? "This reply timed out. Try a shorter question or try again in a moment."
+            : `I couldn't get an AI response. ${err instanceof Error ? err.message : "Please try again."}`,
           created_at: new Date().toISOString(),
         },
       ]);
     } finally {
+      window.clearTimeout(timeoutId);
       setIsLoading(false);
     }
   };
@@ -200,7 +202,7 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
               </div>
               <div className="min-w-0">
                 <h4 className="text-xs font-bold tracking-tight flex items-center gap-1.5">
-                  VenturePilot AI Copilot
+                  StartupPilot AI Copilot
                   <span className="px-1.5 py-0.2 bg-emerald-400/20 text-emerald-300 rounded text-[9px] font-semibold border border-emerald-400/30">
                     Live
                   </span>
@@ -315,7 +317,7 @@ export function StartupAIChatbot({ projectId, startupName = "Your Startup" }: Ch
                 <div className="p-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-2 shadow-xs">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600" />
                   <span className="text-[11px] text-slate-600 font-medium">
-                    Consulting strategic AI engine...
+                    Getting a concise Gemini response…
                   </span>
                 </div>
               </div>

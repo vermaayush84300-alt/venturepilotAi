@@ -28,6 +28,7 @@ export default function CompetitorsPage() {
       renderResult={(data, sources) => {
         return (
           <div className="space-y-6">
+            {data.research_status === "partial" && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950"><strong>Evidence unavailable:</strong> {data.research_message}</div>}
             <div className="bg-slate-50 p-5 rounded-xl border border-slate-200">
               <h3 className="font-bold text-slate-900 text-sm mb-1 flex items-center gap-2">
                 <Users2 className="w-4 h-4 text-brand-600" />
@@ -47,12 +48,12 @@ export default function CompetitorsPage() {
                     <div key={i} className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 text-sm">{comp.name}</span>
-                        <Badge variant="secondary">{comp.pricing_model || "Tiered"}</Badge>
+                        <Badge variant="secondary">{comp.pricing || "Pricing not found"}</Badge>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">{comp.description}</p>
                       <div className="pt-2 border-t border-slate-100 flex flex-col gap-1 text-[11px]">
-                        <span className="text-emerald-700"><strong>Advantage:</strong> {comp.strengths || comp.moat}</span>
-                        <span className="text-amber-700"><strong>Vulnerability:</strong> {comp.weaknesses}</span>
+                        <span className="text-emerald-700"><strong>Advantage:</strong> {Array.isArray(comp.strengths) ? comp.strengths.join("; ") : comp.strengths || comp.moat || "Not established from sources"}</span>
+                        <span className="text-amber-700"><strong>Vulnerability:</strong> {Array.isArray(comp.weaknesses) ? comp.weaknesses.join("; ") : comp.weaknesses || "Not established from sources"}</span>
                       </div>
                     </div>
                   ))}
@@ -61,6 +62,18 @@ export default function CompetitorsPage() {
             )}
 
             {/* Differentiation & Market Gaps */}
+            {data.comparison?.length > 0 && (
+              <section>
+                <h4 className="mb-3 text-base font-semibold text-slate-900">Feature comparison</h4>
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full min-w-[600px] text-left text-sm">
+                    <thead className="bg-slate-50 text-slate-700"><tr><th className="p-3">Capability</th><th className="p-3">Your startup</th><th className="p-3">Competitor 1</th><th className="p-3">Competitor 2</th></tr></thead>
+                    <tbody>{data.comparison.map((row: any, index: number) => <tr key={index} className="border-t border-slate-200"><td className="p-3 font-medium">{row.feature}</td><td className="p-3">{row.us}</td><td className="p-3">{row.comp1}</td><td className="p-3">{row.comp2}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {data.market_gaps && (
                 <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">

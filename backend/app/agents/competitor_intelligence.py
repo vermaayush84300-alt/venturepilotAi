@@ -1,4 +1,5 @@
 import json
+import asyncio
 from typing import Dict, Any, Tuple, List
 from backend.app.schemas.agent_outputs import CompetitorOutput
 from backend.app.services.gemini_service import GeminiService
@@ -18,20 +19,47 @@ class CompetitorIntelligenceAgent:
         idea = context.get("startup_idea", "")
         industry = context.get("industry", "Technology")
         model = context.get("business_type", "B2B")
+        audience = context.get("target_audience", "")
+        country = context.get("country", "India")
 
         # 1. Search for competitors
-        search_query = f"{industry} top competitors alternatives {idea[:40]}"
-        sources = await SearchService.search(search_query, max_results=3)
+        queries = [
+            f"{industry} {idea[:100]} alternatives competitors {country}",
+            f"{industry} {country} {audience} leading companies pricing",
+        ]
+        found = await asyncio.gather(*(SearchService.search(query, max_results=4) for query in queries))
+        sources, seen_urls = [], set()
+        for group in found:
+            for source in group:
+                url = source.get("url")
+                if url and url not in seen_urls:
+                    sources.append(source)
+                    seen_urls.add(url)
+        if not sources:
+            return {
+                "competitor_overview": "Competitor findings are unavailable because no configured search provider returned sources. No competitor names, prices, or capabilities have been asserted.",
+                "direct_competitors": [],
+                "indirect_competitors": [],
+                "comparison": [],
+                "competitive_strengths": [],
+                "market_gaps": [],
+                "differentiation_strategy": [],
+                "sources": [],
+                "research_status": "partial",
+                "research_message": "Configure SEARCH_PROVIDER and SEARCH_API_KEY to retrieve and cite competitor evidence.",
+            }, []
         sources_context = "\n".join([f"- {s['title']} ({s['url']}): {s['description']}" for s in sources])
 
         prompt = f"""
-You are the Competitor Intelligence Agent for VenturePilot AI.
+You are the Competitor Intelligence Agent for StartupPilot AI.
 Analyze the competitive landscape and defensibility moats for:
 
 Startup: {name}
 Industry: {industry}
 Business Model: {model}
 Core Value Proposition: {idea}
+Target Geography: {country}
+Target Customer: {audience}
 
 Competitor Research Signals:
 {sources_context}
@@ -45,7 +73,7 @@ Return a valid JSON object matching this schema:
       "description": "What they do and target audience",
       "strengths": ["Strength 1", "Strength 2"],
       "weaknesses": ["Weakness 1", "Weakness 2"],
-      "pricing": "Publicly known or estimated pricing structure"
+      "pricing": "Include only if in sources; otherwise say pricing not found"
     }}
   ],
   "indirect_competitors": [
@@ -63,7 +91,7 @@ Return a valid JSON object matching this schema:
         result = await GeminiService.generate_structured(
             prompt=prompt,
             response_model=CompetitorOutput,
-            system_instruction="You are a competitive intelligence strategist for startups. Respond ONLY with raw JSON."
+            system_instruction="You are a competitive intelligence researcher. Distinguish verified source facts from hypotheses, never invent competitor names, features, prices, or weaknesses, and respond ONLY with raw JSON."
         )
 
         output_dict = result.model_dump()

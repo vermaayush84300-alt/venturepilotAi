@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Image from "next/image";
 import {
   Camera,
   Upload,
@@ -23,6 +24,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useToast } from "@/components/ui/Toast";
+import { API_BASE_URL } from "@/services/api";
 
 interface ValidationEvaluation {
   verdict: string;
@@ -62,7 +64,7 @@ export default function DocumentValidatorPage() {
   useEffect(() => {
     async function loadProjects() {
       try {
-        const res = await fetch("http://127.0.0.1:8001/api/v1/projects");
+        const res = await fetch(`${API_BASE_URL}/projects`);
         if (res.ok) {
           const list = await res.json();
           setProjects(list);
@@ -144,13 +146,14 @@ export default function DocumentValidatorPage() {
         formData.append("title", docTitle);
         if (selectedProjectId) formData.append("project_id", selectedProjectId);
 
-        const res = await fetch("http://127.0.0.1:8001/api/v1/documents/upload", {
+        const res = await fetch(`${API_BASE_URL}/documents/upload`, {
           method: "POST",
+          headers: localStorage.getItem("vp_access_token") ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` } : {},
           body: formData,
         });
 
-        if (!res.ok) throw new Error("Document analysis failed.");
         const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Document analysis failed.");
         setEvaluation(data.evaluation);
         success("Document successfully analyzed and saved to knowledge vault!");
       } else if (activeTab === "upload" && selectedFile) {
@@ -159,19 +162,23 @@ export default function DocumentValidatorPage() {
         formData.append("title", docTitle);
         if (selectedProjectId) formData.append("project_id", selectedProjectId);
 
-        const res = await fetch("http://127.0.0.1:8001/api/v1/documents/upload", {
+        const res = await fetch(`${API_BASE_URL}/documents/upload`, {
           method: "POST",
+          headers: localStorage.getItem("vp_access_token") ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` } : {},
           body: formData,
         });
 
-        if (!res.ok) throw new Error("Upload analysis failed.");
         const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Upload analysis failed.");
         setEvaluation(data.evaluation);
         success("Document successfully processed and evaluated!");
       } else if (activeTab === "text" && notesText.trim()) {
-        const res = await fetch("http://127.0.0.1:8001/api/v1/documents/validate-text", {
+        const res = await fetch(`${API_BASE_URL}/documents/validate-text`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(localStorage.getItem("vp_access_token") ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` } : {}),
+          },
           body: JSON.stringify({
             title: docTitle,
             content: notesText,
@@ -179,8 +186,8 @@ export default function DocumentValidatorPage() {
           }),
         });
 
-        if (!res.ok) throw new Error("Text validation failed.");
         const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Text validation failed.");
         setEvaluation(data.evaluation);
         success("Startup pitch notes successfully validated!");
       } else {
@@ -199,12 +206,12 @@ export default function DocumentValidatorPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
               Startup Document & Camera Validator
             </h1>
             <Badge variant="brand">AI Scanner</Badge>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-base text-slate-600 mt-1">
             Capture whiteboard notes with your camera or upload PDFs, pitch decks, and business plans to validate whether your startup idea is viable.
           </p>
         </div>
@@ -349,9 +356,12 @@ export default function DocumentValidatorPage() {
                   {capturedImage && (
                     <div className="space-y-2">
                       <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-xs">
-                        <img
+                        <Image
                           src={capturedImage}
                           alt="Captured document snapshot"
+                          width={800}
+                          height={512}
+                          unoptimized
                           className="w-full h-64 object-contain"
                         />
                         <button

@@ -1,4 +1,5 @@
 import json
+import asyncio
 from datetime import datetime
 from typing import Dict, Any, Tuple, List
 from backend.app.schemas.agent_outputs import MarketResearchOutput
@@ -23,12 +24,39 @@ class MarketResearchAgent:
         country = context.get("country", "Global")
 
         # 1. Search for industry trends and market size
-        search_query = f"{industry} market size trends TAM {country}"
-        sources = await SearchService.search(search_query, max_results=3)
+        search_query = f"{industry} {idea[:100]} market size trends {country} {audience}"
+        search_queries = [search_query, f"{industry} {country} industry report market growth sources"]
+        results = await asyncio.gather(*(
+            SearchService.search(query, max_results=4) for query in search_queries
+        ))
+        seen_urls = set()
+        sources = []
+        for result_set in results:
+            for source in result_set:
+                url = source.get("url")
+                if url and url not in seen_urls:
+                    seen_urls.add(url)
+                    sources.append(source)
+        if not sources:
+            return {
+                "market_overview": "Current market evidence is unavailable because no configured search provider returned sources. TAM, SAM, and SOM are intentionally left unestimated.",
+                "industry": industry,
+                "target_segments": [],
+                "customer_pain_points": [],
+                "market_trends": [],
+                "tam": {"value": "Not available", "methodology": "No external sources returned."},
+                "sam": {"value": "Not available", "methodology": "No external sources returned."},
+                "som": {"value": "Not available", "methodology": "No external sources returned."},
+                "opportunities": [],
+                "challenges": [],
+                "sources": [],
+                "research_status": "partial",
+                "research_message": "Configure SEARCH_PROVIDER and SEARCH_API_KEY to retrieve and cite current market evidence.",
+            }, []
         sources_context = "\n".join([f"- {s['title']} ({s['url']}): {s['description']}" for s in sources])
 
         prompt = f"""
-You are the Market Research Agent for VenturePilot AI.
+You are the Market Research Agent for StartupPilot AI.
 Analyze the market opportunity for the following startup idea:
 
 Startup Name: {name}
@@ -53,9 +81,9 @@ Return a valid JSON object matching this exact schema:
   "market_trends": [
     {{"trend": "Market shift or technological trend", "impact": "Impact on venture"}}
   ],
-  "tam": {{"value": "$X.X Billion", "unit": "USD", "methodology": "Clear transparent bottom-up or top-down calculation methodology"}},
-  "sam": {{"value": "$X.X Million or Billion", "unit": "USD", "methodology": "Regional serviceable market calculation"}},
-  "som": {{"value": "$X.X Million", "unit": "USD", "methodology": "3-5 year realistic obtainable capture"}},
+  "tam": {{"value": "Use a sourced estimate or write Not available", "unit": "ISO 4217 currency code from the source", "methodology": "Explain the calculation and cite source URLs; never invent figures"}},
+  "sam": {{"value": "Use a sourced estimate or write Not available", "unit": "ISO 4217 currency code from the source", "methodology": "Show geography and segment assumptions; never invent figures"}},
+  "som": {{"value": "Use a sourced estimate or write Not available", "unit": "ISO 4217 currency code from the source", "methodology": "Show capture assumptions; never invent figures"}},
   "opportunities": ["Opportunity 1", "Opportunity 2", "Opportunity 3"],
   "challenges": ["Challenge 1", "Challenge 2"],
   "sources": []
@@ -64,7 +92,7 @@ Return a valid JSON object matching this exact schema:
         result = await GeminiService.generate_structured(
             prompt=prompt,
             response_model=MarketResearchOutput,
-            system_instruction="You are a senior venture capital market analyst. Respond ONLY with valid, unescaped JSON matching the requested schema."
+            system_instruction="You are a senior market analyst. Separate sourced facts from estimates, never invent market sizes or growth rates, identify evidence gaps, and respond ONLY with valid JSON matching the requested schema."
         )
         
         output_dict = result.model_dump()

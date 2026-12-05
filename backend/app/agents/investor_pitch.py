@@ -4,6 +4,7 @@ from backend.app.schemas.agent_outputs import PitchOutput
 from backend.app.services.gemini_service import GeminiService
 from backend.app.services.demo_data import FARMCONNECT_DEMO_RESULTS
 
+
 class InvestorPitchAgent:
     AGENT_NAME = "pitch_outline"
 
@@ -15,63 +16,41 @@ class InvestorPitchAgent:
         business_model: Dict[str, Any] = None,
         financial_intel: Dict[str, Any] = None,
         validation_intel: Dict[str, Any] = None,
-        is_demo: bool = False
+        is_demo: bool = False,
     ) -> Dict[str, Any]:
         if is_demo:
             return FARMCONNECT_DEMO_RESULTS["pitch_outline"]
 
-        name = context.get("startup_name", "Startup")
-        idea = context.get("startup_idea", "")
-        industry = context.get("industry", "Technology")
-        currency = context.get("currency", "USD")
-
-        # Synthesize context summary
-        tam_str = market_intel.get("tam", {}).get("value", "$10B+") if market_intel else "$5B+"
-        diff_str = ", ".join(competitor_intel.get("competitive_strengths", ["Proprietary architecture"])) if competitor_intel else "Proprietary AI"
-        rev_str = business_model.get("business_model_type", "SaaS") if business_model else "Subscription"
-
+        name = context.get("startup_name") or "Startup"
+        supplied = {
+            "startup": context,
+            "market_research": market_intel or {},
+            "competitor_research": competitor_intel or {},
+            "business_model": business_model or {},
+            "financial_plan": financial_intel or {},
+            "validation": validation_intel or {},
+        }
         prompt = f"""
-You are the Investor Pitch Architect Agent for VenturePilot AI.
-Synthesize the complete multi-agent intelligence results for '{name}' into a venture-grade 12-slide investor pitch deck outline following the Sequoia and Y Combinator narrative structure.
+Create a clear, investor-ready pitch deck outline for {name}, using the supplied project and agent data below.
+Produce 12 to 20 slides and adapt the sequence to this startup. Omit sections that lack usable input. Preserve supplied figures and units exactly. Mark forecasts as estimates and identify assumptions. Never invent customers, traction, market sizes, competitors, financial outcomes, team credentials, sources, or funding amounts. Include a funding ask only if the founder supplied an amount; otherwise omit it. Include source URLs from the research alongside claims that need evidence. Keep each slide concise and useful to a founder.
 
-Startup Context:
-Name: {name}
-Industry: {industry}
-Core Proposition: {idea}
-Estimated TAM: {tam_str}
-Core Differentiation: {diff_str}
-Monetization: {rev_str}
+Supplied project and agent data (empty fields mean the founder or research did not supply them):
+{json.dumps(supplied, ensure_ascii=False, default=str)}
 
-Generate EXACTLY 12 numbered slides matching this sequence:
-Slide 1: Startup Title & Vision Hook
-Slide 2: The Problem
-Slide 3: The Solution
-Slide 4: Product Architecture & User Journey
-Slide 5: Market Opportunity (TAM / SAM / SOM)
-Slide 6: Competitor Landscape & Defensibility
-Slide 7: Business Model & Unit Economics
-Slide 8: Go-To-Market & Distribution Strategy
-Slide 9: 3-Year Financial Projections & Break-Even
-Slide 10: Competitive Advantages & Moats
-Slide 11: Execution Plan & Team Needs
-Slide 12: Funding Ask & Use of Proceeds
-
-Return a valid JSON object matching this schema:
+Return JSON matching this schema:
 {{
   "deck_title": "{name} — Investor Presentation Deck",
-  "slides": [
-    {{
-      "slide_number": 1,
-      "title": "Title",
-      "key_points": ["Bullet 1", "Bullet 2", "Bullet 3"],
-      "visual_suggestion": "Description of chart, diagram, or UI graphic to show on slide"
-    }}
-  ]
+  "slides": [{{
+    "slide_number": 1,
+    "title": "Slide title",
+    "key_points": ["Supported point"],
+    "visual_suggestion": "A suitable visual using supplied data"
+  }}]
 }}
 """
         result = await GeminiService.generate_structured(
             prompt=prompt,
             response_model=PitchOutput,
-            system_instruction="You are a venture capitalist pitch coach. Respond ONLY with raw valid JSON containing exactly 12 slides."
+            system_instruction="You are a careful investor pitch editor. Respond ONLY with valid JSON containing 12 to 20 slides and do not add unsupported claims.",
         )
         return result.model_dump()

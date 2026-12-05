@@ -101,19 +101,14 @@ export default function LandingPage() {
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 font-sans selection:bg-brand-100 selection:text-brand-900">
       {/* Navigation Bar */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 flex items-center justify-center text-white shadow-sm shadow-brand-500/20">
-              <Rocket className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 tracking-tight text-lg">
-                Venture<span className="text-brand-600">Pilot</span>
-              </span>
-              <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wider bg-brand-50 text-brand-700 px-1.5 py-0.5 rounded border border-brand-200/60">
-                AI
-              </span>
-            </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[82px] flex items-center justify-between">
+          <Link href="/" aria-label="StartupPilot home" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-700 to-brand-500 text-white shadow-sm shadow-brand-500/20">
+              <Rocket className="h-5 w-5" />
+            </span>
+            <span className="font-bold tracking-tight text-lg text-slate-900">
+              Startup<span className="text-brand-600">Pilot</span>
+            </span>
           </Link>
 
           {/* Desktop Nav Links */}
@@ -128,7 +123,7 @@ export default function LandingPage() {
               AI Agents
             </a>
             <a href="#why-us" className="hover:text-brand-600 transition">
-              Why VenturePilot
+              Why StartupPilot
             </a>
           </nav>
 
@@ -212,7 +207,7 @@ export default function LandingPage() {
                 <div className="w-3 h-3 rounded-full bg-amber-400" />
                 <div className="w-3 h-3 rounded-full bg-emerald-400" />
                 <span className="ml-2 text-xs font-mono text-slate-500 bg-white px-3 py-0.5 rounded-md border border-slate-200">
-                  venturepilot.ai/dashboard/overview
+                  startuppilot.ai/dashboard/overview
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -319,7 +314,7 @@ export default function LandingPage() {
               Everything Needed to Go From Concept to Capital
             </h2>
             <p className="text-sm text-slate-500">
-              Stop stitching together disconnected spreadsheets and generic chatbots. VenturePilot provides a unified startup intelligence operating system.
+              Stop stitching together disconnected spreadsheets and generic chatbots. StartupPilot provides a unified startup intelligence operating system.
             </p>
           </div>
 
@@ -375,7 +370,7 @@ export default function LandingPage() {
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <Badge variant="brand">Execution Methodology</Badge>
             <h2 className="text-3xl font-bold tracking-tight text-slate-900">
-              How VenturePilot AI Works
+              How StartupPilot AI Works
             </h2>
             <p className="text-sm text-slate-500">
               A structured 3-step pipeline converting raw ideas into validated venture blueprints.
@@ -488,7 +483,7 @@ export default function LandingPage() {
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <Badge variant="brand">The Unfair Advantage</Badge>
             <h2 className="text-3xl font-bold tracking-tight text-slate-900">
-              Why Founders Choose VenturePilot AI
+              Why Founders Choose StartupPilot AI
             </h2>
             <p className="text-sm text-slate-500">
               Compare traditional startup preparation against multi-agent AI execution.
@@ -518,7 +513,7 @@ export default function LandingPage() {
 
             <div className="bg-gradient-to-b from-brand-50/60 to-white p-6 rounded-2xl border border-brand-200 shadow-card space-y-3 relative overflow-hidden">
               <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
-                VenturePilot AI
+                StartupPilot AI
               </span>
               <p className="text-2xl font-bold text-brand-900">Minutes</p>
               <p className="text-xs text-slate-700 leading-relaxed">
@@ -562,8 +557,8 @@ export default function LandingPage() {
             <div className="w-6 h-6 rounded-lg bg-brand-600 text-white flex items-center justify-center">
               <Rocket className="w-3.5 h-3.5" />
             </div>
-            <span className="font-bold text-white text-sm">VenturePilot AI</span>
-            <span className="text-slate-500">| From Startup Idea to Startup Execution</span>
+            <span className="font-bold text-white text-sm">StartupPilot AI</span>
+            <span className="text-slate-500">| Plan Smart. Build Better.</span>
           </div>
 
           <div className="flex items-center gap-6">
@@ -582,7 +577,7 @@ export default function LandingPage() {
           </div>
 
           <p className="text-slate-500">
-            © {new Date().getFullYear()} VenturePilot AI. Phase 1 Prototype.
+            © {new Date().getFullYear()} StartupPilot AI. Phase 1 Prototype.
           </p>
         </div>
       </footer>

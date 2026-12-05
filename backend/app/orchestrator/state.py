@@ -15,7 +15,7 @@ class VentureState(TypedDict):
     is_demo: bool
     startup_context: Dict[str, Any]
     requested_agents: List[str]
-    agent_statuses: Annotated[Dict[str, str], merge_dict]  # agent_name -> "waiting" | "running" | "completed" | "failed"
+    agent_statuses: Annotated[Dict[str, str], merge_dict]  # agent_name -> waiting | running | completed | partial | failed
     market_research: Optional[Dict[str, Any]]
     competitor_analysis: Optional[Dict[str, Any]]
     business_model: Optional[Dict[str, Any]]

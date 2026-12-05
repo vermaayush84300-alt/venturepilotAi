@@ -2,7 +2,6 @@ import json
 import asyncio
 from datetime import datetime
 from typing import Dict, Any
-from langgraph.graph import StateGraph, START, END
 from backend.app.orchestrator.state import VentureState
 from backend.app.orchestrator.event_stream import event_manager
 from backend.app.database.session import SessionLocal
@@ -45,7 +44,7 @@ def _update_agent_run_db(
             agent_run.output_data = json.dumps(output_data)
         if error_message:
             agent_run.error_message = error_message
-        if status in ("completed", "failed"):
+        if status in ("completed", "partial", "failed"):
             agent_run.completed_at = datetime.utcnow()
 
         db.commit()
@@ -61,11 +60,14 @@ def _save_sources_db(analysis_id: str, agent_name: str, sources: list):
     db = SessionLocal()
     try:
         for s in sources:
+            source_url = str(s.get("url", "")).strip()
+            if not source_url.startswith(("https://", "http://")):
+                continue
             source_record = ResearchSource(
                 analysis_id=analysis_id,
                 agent_name=agent_name,
                 title=s.get("title", "Research Source")[:250],
-                url=s.get("url", "https://venturepilot.ai")[:490],
+                url=source_url[:490],
                 description=s.get("description", "")
             )
             db.add(source_record)
@@ -87,7 +89,7 @@ def _update_analysis_status_db(analysis_id: str, status: str, progress: int, err
                 analysis.error_message = error_msg
             if status == "running" and not analysis.started_at:
                 analysis.started_at = datetime.utcnow()
-            elif status in ("completed", "failed"):
+            elif status in ("completed", "partial", "failed"):
                 analysis.completed_at = datetime.utcnow()
             db.commit()
     except Exception as e:
@@ -103,7 +105,6 @@ async def context_analyzer_node(state: VentureState) -> Dict[str, Any]:
     aid = state["analysis_id"]
     await event_manager.emit(aid, "context_analyzer", "running", 10, "Startup Context Analyzer initialized. Validating venture parameters...")
     _update_analysis_status_db(aid, "running", 10)
-    await asyncio.sleep(0.5)
     await event_manager.emit(aid, "orchestrator", "running", 15, "Orchestrator task planner activated. Spawning parallel Market and Competitor intelligence agents...")
     return {
         "overall_status": "running",
@@ -118,14 +119,15 @@ async def market_research_node(state: VentureState) -> Dict[str, Any]:
 
     try:
         result, sources = await MarketResearchAgent.run(state["startup_context"], is_demo=is_demo)
-        _update_agent_run_db(aid, "market_research", "completed", output_data=result)
+        result_status = "partial" if result.get("research_status") == "partial" else "completed"
+        _update_agent_run_db(aid, "market_research", result_status, output_data=result)
         _save_sources_db(aid, "market_research", sources)
-        await event_manager.emit(aid, "market_research", "completed", 30, "Market Research completed. Addressable market and customer segments mapped.")
+        await event_manager.emit(aid, "market_research", result_status, 30, result.get("research_message") or "Market research completed with source-backed findings.")
         
         return {
             "market_research": result,
             "research_sources": sources,
-            "agent_statuses": {"market_research": "completed"},
+            "agent_statuses": {"market_research": result_status},
             "progress_percentage": 30
         }
     except Exception as e:
@@ -142,14 +144,15 @@ async def competitor_intelligence_node(state: VentureState) -> Dict[str, Any]:
 
     try:
         result, sources = await CompetitorIntelligenceAgent.run(state["startup_context"], state.get("market_research"), is_demo=is_demo)
-        _update_agent_run_db(aid, "competitor_analysis", "completed", output_data=result)
+        result_status = "partial" if result.get("research_status") == "partial" else "completed"
+        _update_agent_run_db(aid, "competitor_analysis", result_status, output_data=result)
         _save_sources_db(aid, "competitor_analysis", sources)
-        await event_manager.emit(aid, "competitor_analysis", "completed", 35, "Competitor intelligence completed. Feature matrix and differentiation strategy formulated.")
+        await event_manager.emit(aid, "competitor_analysis", result_status, 35, result.get("research_message") or "Competitor intelligence completed with source-backed findings.")
 
         return {
             "competitor_analysis": result,
             "research_sources": sources,
-            "agent_statuses": {"competitor_analysis": "completed"},
+            "agent_statuses": {"competitor_analysis": result_status},
             "progress_percentage": 35
         }
     except Exception as e:
@@ -335,56 +338,103 @@ async def project_execution_node(state: VentureState) -> Dict[str, Any]:
 async def final_report_node(state: VentureState) -> Dict[str, Any]:
     aid = state["analysis_id"]
     now_str = datetime.utcnow().isoformat()
-    _update_analysis_status_db(aid, "completed", 100)
-    await event_manager.emit(aid, "orchestrator", "completed", 100, "VenturePilot AI Multi-Agent analysis completed successfully! Full blueprint generated.")
+    db = SessionLocal()
+    try:
+        all_runs = db.query(AgentRun).filter(AgentRun.analysis_id == aid).all()
+        incomplete = [run.agent_name for run in all_runs if run.status != "completed"]
+        failed = [run.agent_name for run in all_runs if run.status == "failed"]
+    finally:
+        db.close()
+    final_status = "completed" if not incomplete else "failed" if len(failed) == len(all_runs) else "partial"
+    error_msg = f"Some agents need attention: {', '.join(incomplete)}" if incomplete else None
+    _update_analysis_status_db(aid, final_status, 100, error_msg)
+    message = "Analysis finished with agents needing attention: " + ", ".join(incomplete) if incomplete else "All requested startup analysis agents completed."
+    await event_manager.emit(aid, "orchestrator", final_status, 100, message)
     return {
-        "overall_status": "completed",
+        "overall_status": final_status,
         "progress_percentage": 100,
-        "completed_at": now_str
+        "completed_at": now_str,
+        "errors": [{"agents": failed}] if failed else [],
     }
 
 
-# --- BUILD STATE GRAPH ---
+class VentureOrchestrator:
+    """Small typed Python workflow runner with explicit dependencies and fan-out."""
 
-def create_venture_graph():
-    graph = StateGraph(VentureState)
+    @staticmethod
+    def _merge(state: VentureState, result: Dict[str, Any]) -> None:
+        for key, value in result.items():
+            if key == "agent_statuses":
+                state.setdefault("agent_statuses", {}).update(value or {})
+            elif key == "research_sources":
+                state.setdefault("research_sources", []).extend(value or [])
+            elif key == "errors":
+                state.setdefault("errors", []).extend(value or [])
+            else:
+                state[key] = value
 
-    # Add Nodes
-    graph.add_node("context_analyzer", context_analyzer_node)
-    graph.add_node("market_research", market_research_node)
-    graph.add_node("competitor_analysis", competitor_intelligence_node)
-    graph.add_node("business_model", business_model_node)
-    graph.add_node("financial_analysis", financial_intelligence_node)
-    graph.add_node("risk_analysis", risk_analysis_node)
-    graph.add_node("validation_analysis", validation_feasibility_node)
-    graph.add_node("pitch_outline", investor_pitch_node)
-    graph.add_node("execution_roadmap", project_execution_node)
-    graph.add_node("final_report", final_report_node)
+    async def _run(self, node, state: VentureState, agent_name: str | None = None) -> None:
+        try:
+            self._merge(state, await node(state))
+        except Exception as error:
+            # A task-level exception is isolated so later independent work can finish.
+            if agent_name:
+                _update_agent_run_db(state["analysis_id"], agent_name, "failed", error_message="Agent execution failed.")
+                state.setdefault("agent_statuses", {})[agent_name] = "failed"
+            state.setdefault("errors", []).append({"agent": agent_name or "orchestrator", "message": str(error)})
 
-    # Edges
-    graph.add_edge(START, "context_analyzer")
-    # Fan-out to parallel market & competitor agents
-    graph.add_edge("context_analyzer", "market_research")
-    graph.add_edge("context_analyzer", "competitor_analysis")
-    
-    # Fan-in to business model
-    graph.add_edge("market_research", "business_model")
-    graph.add_edge("competitor_analysis", "business_model")
+    async def ainvoke(self, initial_state: VentureState) -> VentureState:
+        state = dict(initial_state)
+        state["agent_statuses"] = dict(initial_state.get("agent_statuses", {}))
+        state["research_sources"] = list(initial_state.get("research_sources", []))
+        state["errors"] = list(initial_state.get("errors", []))
 
-    # Sequential dependent pipeline
-    graph.add_edge("business_model", "financial_analysis")
-    graph.add_edge("financial_analysis", "risk_analysis")
-    graph.add_edge("risk_analysis", "validation_analysis")
+        requested = set(state.get("requested_agents", []))
+        if requested != {"market_research", "competitor_analysis", "business_model", "financial_analysis", "risk_analysis", "validation_analysis", "pitch_outline", "execution_roadmap"}:
+            db = SessionLocal()
+            try:
+                previous = db.query(AgentRun).filter(AgentRun.analysis_id == state["analysis_id"]).all()
+                result_keys = {
+                    "market_research": "market_research", "competitor_analysis": "competitor_analysis",
+                    "business_model": "business_model", "financial_analysis": "financial_analysis",
+                    "risk_analysis": "risk_analysis", "validation_analysis": "validation_analysis",
+                    "pitch_outline": "pitch_outline", "execution_roadmap": "execution_roadmap",
+                }
+                for record in previous:
+                    if record.output_data and record.agent_name in result_keys:
+                        try:
+                            state[result_keys[record.agent_name]] = json.loads(record.output_data)
+                        except (TypeError, json.JSONDecodeError):
+                            continue
+            finally:
+                db.close()
+        else:
+            await self._run(context_analyzer_node, state)
+        # These two agents have no dependency on each other's output.
+        parallel_initial = []
+        if "market_research" in requested:
+            parallel_initial.append(self._run(market_research_node, state, "market_research"))
+        if "competitor_analysis" in requested:
+            parallel_initial.append(self._run(competitor_intelligence_node, state, "competitor_analysis"))
+        if parallel_initial:
+            await asyncio.gather(*parallel_initial)
+        for node, name in (
+            (business_model_node, "business_model"),
+            (financial_intelligence_node, "financial_analysis"),
+            (risk_analysis_node, "risk_analysis"),
+            (validation_feasibility_node, "validation_analysis"),
+        ):
+            if name in requested:
+                await self._run(node, state, name)
+        parallel_final = []
+        if "pitch_outline" in requested:
+            parallel_final.append(self._run(investor_pitch_node, state, "pitch_outline"))
+        if "execution_roadmap" in requested:
+            parallel_final.append(self._run(project_execution_node, state, "execution_roadmap"))
+        if parallel_final:
+            await asyncio.gather(*parallel_final)
+        await self._run(final_report_node, state)
+        return state
 
-    # Fan-out to parallel pitch deck and roadmap
-    graph.add_edge("validation_analysis", "pitch_outline")
-    graph.add_edge("validation_analysis", "execution_roadmap")
 
-    # Fan-in to final report
-    graph.add_edge("pitch_outline", "final_report")
-    graph.add_edge("execution_roadmap", "final_report")
-    graph.add_edge("final_report", END)
-
-    return graph.compile()
-
-venture_orchestrator_graph = create_venture_graph()
+venture_orchestrator_graph = VentureOrchestrator()

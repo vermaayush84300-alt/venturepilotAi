@@ -142,3 +142,37 @@ class KnowledgeDocument(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     project = relationship("Project", backref="knowledge_docs")
+
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    document_id = Column(String(36), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, index=True)
+    chunk_index = Column(Integer, nullable=False)
+    page_number = Column(Integer, nullable=True)
+    content = Column(Text, nullable=False)
+    embedding = Column(Text, nullable=False)  # JSON float vector; stored in the existing SQL database.
+    created_at = Column(DateTime, default=datetime.utcnow)
+    document = relationship("KnowledgeDocument")
+
+class ResearchRun(Base):
+    __tablename__ = "research_runs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, index=True)
+    query = Column(Text, nullable=False)
+    answer = Column(Text, nullable=False)
+    citations = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+class MLRun(Base):
+    __tablename__ = "ml_runs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    project_id = Column(String(36), ForeignKey("projects.id"), nullable=False, index=True)
+    task_type = Column(String(40), nullable=False)
+    dataset_name = Column(String(255), nullable=False)
+    feature_columns = Column(Text, nullable=False)
+    metrics = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)

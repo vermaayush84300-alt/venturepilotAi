@@ -46,21 +46,18 @@ def export_pitch_deck(
     c_bg = RGBColor(248, 250, 252)       # #F8FAFC Slate 50
 
     if not slides_data:
-        # Default 12 standard startup slides
-        slides_data = [
-            {"slide_number": 1, "title": project.startup_name, "content": [f"Venture Blueprint: {project.startup_idea}", f"Industry: {project.industry} | Target: {project.country}"]},
-            {"slide_number": 2, "title": "The Problem", "content": [f"Target Customer: {project.target_audience}", "Existing solutions are fragmented, costly, and lack modern automation.", "Pain points cause substantial operational inefficiency and revenue loss."]},
-            {"slide_number": 3, "title": "The Solution", "content": [f"{project.startup_name} provides an intelligent end-to-end platform.", "Automated workflows and personalized insights.", "Proven 3x speed and measurable ROI for target founders/teams."]},
-            {"slide_number": 4, "title": "Product Overview", "content": ["AI Orchestration Engine", "Real-Time Intelligence & Analytics Dashboard", "Seamless multi-stakeholder collaboration"]},
-            {"slide_number": 5, "title": "Market Opportunity", "content": ["Total Addressable Market (TAM): Multi-billion dollar growth segment", "Serviceable Available Market (SAM): Rapidly digitizing regional segments", "Serviceable Obtainable Market (SOM): Target initial beachhead capture"]},
-            {"slide_number": 6, "title": "Competitive Landscape", "content": ["Direct Competitors: Legacy tools with slow innovation", "Indirect Competitors: Manual spreadsheets and generic agencies", "Our Advantage: Proprietary AI workflows, lower TCO, and 10x faster execution"]},
-            {"slide_number": 7, "title": "Business Model", "content": [f"Business Type: {project.business_type}", "SaaS Tiered Subscription & Usage-based pricing", "Expansion revenue via enterprise intelligence modules"]},
-            {"slide_number": 8, "title": "Go-to-Market Strategy", "content": ["Direct inbound content & product-led onboarding", "Industry partnerships and ecosystem integrations", "Targeted outbound for enterprise decision makers"]},
-            {"slide_number": 9, "title": "Financial Projections", "content": ["High gross margins (>75%) at scale", "Clear break-even timeline within 18 months", "Strong LTV/CAC ratio driven by sticky workflows"]},
-            {"slide_number": 10, "title": "Competitive Moats", "content": ["Network effects from proprietary dataset", "High switching costs through integrated team workflows", "Fast-moving multi-agent AI execution capability"]},
-            {"slide_number": 11, "title": "Execution Roadmap", "content": ["Phase 1 (Day 1-30): Core MVP validation & pilot cohort", "Phase 2 (Day 31-60): Product polish, feedback iterations & analytics", "Phase 3 (Day 61-90): Commercial public launch & distribution scaling"]},
-            {"slide_number": 12, "title": "The Ask & Next Steps", "content": [f"Seeking strategic investment / grant to scale {project.startup_name}", "Funds allocated to engineering, sales, and partner expansion", "Contact: founder@venturepilot.ai | Built with VenturePilot AI"]},
-        ]
+        # Build a short, factual project brief when no pitch analysis exists.
+        slides_data = [{
+            "slide_number": 1,
+            "title": project.startup_name,
+            "key_points": [
+                f"Idea: {project.startup_idea}",
+                f"Industry: {project.industry}; market: {project.country}",
+                f"Target audience: {project.target_audience}",
+                f"Stage: {project.startup_stage}; business type: {project.business_type}",
+                "Market, traction, and financial claims have not been supplied yet.",
+            ],
+        }]
 
     for item in slides_data:
         slide = prs.slides.add_slide(blank_layout)
@@ -88,7 +85,9 @@ def export_pitch_deck(
         btf = bodyBox.text_frame
         btf.word_wrap = True
 
-        bullets = item.get("content", [])
+        bullets = item.get("key_points", item.get("content", []))
+        if item.get("visual_suggestion"):
+            bullets = [*bullets, f"Visual: {item['visual_suggestion']}"]
         if isinstance(bullets, str):
             bullets = [bullets]
 
@@ -171,7 +170,7 @@ def export_blueprint_pdf(
     story = []
 
     # Title & Header
-    story.append(Paragraph(f"VenturePilot AI — Startup Execution Blueprint", subtitle_style))
+    story.append(Paragraph(f"StartupPilot AI — Startup Execution Blueprint", subtitle_style))
     story.append(Paragraph(f"Executive Blueprint: {project.startup_name}", title_style))
     story.append(Paragraph(f"Industry: <b>{project.industry}</b> | Market: <b>{project.country}</b> | Business Model: <b>{project.business_type}</b>", body_style))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#E2E8F0'), spaceAfter=15))
@@ -186,9 +185,13 @@ def export_blueprint_pdf(
     mr = outputs.get("market_research", {})
     if mr:
         story.append(Paragraph("2. Market Opportunity Analysis", h2_style))
-        tam = mr.get("tam", "Multi-Billion Market")
-        sam = mr.get("sam", "Growing Regional Segment")
-        som = mr.get("som", "Target Early Beachhead")
+        def market_value(key):
+            value = mr.get(key)
+            if isinstance(value, dict):
+                return value.get("value") or "Not available"
+            return value or "Not available"
+
+        tam, sam, som = market_value("tam"), market_value("sam"), market_value("som")
         story.append(Paragraph(f"• <b>TAM:</b> {tam}<br/>• <b>SAM:</b> {sam}<br/>• <b>SOM:</b> {som}", body_style))
         pain_points = mr.get("pain_points", [])
         if pain_points:
@@ -199,30 +202,40 @@ def export_blueprint_pdf(
     if comp:
         story.append(Paragraph("3. Competitor Intelligence", h2_style))
         direct = comp.get("direct_competitors", [])
-        adv = comp.get("our_differentiation", "Superior automation and user-centric workflows.")
-        story.append(Paragraph(f"<b>Key Competitors:</b> {', '.join(direct[:4]) if direct else 'Regional legacy players'}", body_style))
-        story.append(Paragraph(f"<b>Differentiation Advantage:</b> {adv}", body_style))
+        names = [item.get("name", "") if isinstance(item, dict) else str(item) for item in direct[:4]]
+        adv = comp.get("differentiation_strategy") or comp.get("competitive_strengths") or []
+        story.append(Paragraph(f"<b>Key Competitors:</b> {', '.join(filter(None, names)) if names else 'Not identified'}", body_style))
+        if adv:
+            story.append(Paragraph(f"<b>Differentiation inputs:</b> {', '.join(map(str, adv[:4]))}", body_style))
 
     # 4. Business Model & Financial Summary
     bm = outputs.get("business_model", {})
     fin = outputs.get("financial_analysis", {})
     if bm or fin:
         story.append(Paragraph("4. Business Model & Financial Framework", h2_style))
-        rev_streams = bm.get("revenue_streams", ["Subscription SaaS", "Usage Add-ons"])
-        story.append(Paragraph(f"<b>Revenue Streams:</b> {', '.join(rev_streams)}", body_style))
+        rev_streams = bm.get("revenue_streams", [])
+        stream_names = [item.get("name", item.get("description", "")) if isinstance(item, dict) else str(item) for item in rev_streams]
+        if stream_names:
+            story.append(Paragraph(f"<b>Revenue Streams:</b> {', '.join(filter(None, stream_names))}", body_style))
         if fin:
-            be = fin.get("break_even_timeline", "12-18 months")
-            margin = fin.get("projected_gross_margin", "75%")
-            story.append(Paragraph(f"<b>Break-Even Target:</b> {be} | <b>Projected Gross Margin:</b> {margin}", body_style))
+            be = fin.get("break_even", {}).get("estimated_month")
+            margin = fin.get("revenue_assumptions", {}).get("gross_margin_percent")
+            details = []
+            if be is not None:
+                details.append(f"Break-even month estimate: {be}")
+            if margin is not None:
+                details.append(f"Gross margin assumption: {margin}%")
+            if details:
+                story.append(Paragraph("<b>Financial estimates:</b> " + " | ".join(details), body_style))
 
     # 5. 90-Day Execution Roadmap
     road = outputs.get("execution_roadmap", {})
     if road:
         story.append(Paragraph("5. 90-Day Execution Roadmap", h2_style))
         phases = [
-            ("Day 1 - 30", road.get("day_1_30", ["Build minimal functional prototype", "Conduct 15 customer discovery interviews"])),
-            ("Day 31 - 60", road.get("day_31_60", ["Pilot with 5-10 beta customers", "Incorporate telemetry & usage feedback"])),
-            ("Day 61 - 90", road.get("day_61_90", ["Public launch", "Initiate repeatable customer acquisition engine"])),
+            ("Day 1 - 30", road.get("day_1_30", [])),
+            ("Day 31 - 60", road.get("day_31_60", [])),
+            ("Day 61 - 90", road.get("day_61_90", [])),
         ]
         for title, tasks in phases:
             story.append(Paragraph(f"<b>{title}:</b>", body_style))
@@ -230,7 +243,7 @@ def export_blueprint_pdf(
                 story.append(Paragraph(f"  • {t}", body_style))
 
     story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor('#E2E8F0'), spaceBefore=20, spaceAfter=10))
-    story.append(Paragraph("Generated by VenturePilot AI Multi-Agent Startup Engine. All figures are estimates based on input parameters.", subtitle_style))
+    story.append(Paragraph("Generated by StartupPilot AI Multi-Agent Startup Engine. All figures are estimates based on input parameters.", subtitle_style))
 
     doc.build(story)
     buffer.seek(0)

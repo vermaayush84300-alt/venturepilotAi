@@ -15,7 +15,7 @@ class Project(Base):
     target_audience = Column(Text, nullable=False)
     country = Column(String(100), nullable=False)
     available_budget = Column(Float, default=0.0)
-    currency = Column(String(10), default="USD")
+    currency = Column(String(10), default="INR")
     startup_stage = Column(String(50), nullable=False, default="Idea")
     business_type = Column(String(50), nullable=False, default="B2B")
     status = Column(String(50), default="Active")

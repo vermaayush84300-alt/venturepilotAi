@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "StartupPilot AI Assistant",
+  "version": "1.0.0",
+  "description": "Analyze a webpage with your StartupPilot AI backend when you choose.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open StartupPilot AI Assistant" },
+  "side_panel": { "default_path": "sidepanel.html" }
+}

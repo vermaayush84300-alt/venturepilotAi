@@ -14,6 +14,7 @@ from backend.app.orchestrator.state import VentureState
 from backend.app.orchestrator.event_stream import event_manager
 from backend.app.orchestrator.multi_agent_graph import venture_orchestrator_graph
 from backend.app.services.demo_data import FARMCONNECT_DEMO_RESULTS, DEMO_STARTUP
+from backend.app.services.gemini_service import gemini_service
 
 router = APIRouter(tags=["Analysis"])
 
@@ -61,6 +62,12 @@ def start_project_analysis(
     project = db.query(Project).filter(Project.id == project_id, Project.user_id == user_id).first()
     if not project:
         raise HTTPException(status_code=404, detail=f"Project with ID '{project_id}' not found.")
+
+    if not demo and not gemini_service.is_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Live analysis needs a Gemini API key. Set GEMINI_API_KEY in backend/.env, restart the backend, and try again.",
+        )
 
     # Check for active running analysis
     active_run = db.query(AnalysisRun).filter(
@@ -274,7 +281,7 @@ async def stream_analysis_events(analysis_id: str, request: Request):
                     event = await asyncio.wait_for(queue.get(), timeout=20.0)
                     yield f"data: {json.dumps(event)}\n\n"
                     # If whole analysis finished or failed, send final ping
-                    if event.get("agent_name") == "orchestrator" and event.get("status") in ("completed", "failed"):
+                    if event.get("agent_name") == "orchestrator" and event.get("status") in ("completed", "partial", "failed"):
                         yield f"event: complete\ndata: {json.dumps(event)}\n\n"
                         break
                 except asyncio.TimeoutError:
@@ -314,6 +321,10 @@ async def retry_single_agent(
 
     agent_run.status = "waiting"
     agent_run.error_message = None
+    db.commit()
+    run.status = "running"
+    run.error_message = None
+    run.completed_at = None
     db.commit()
 
     await event_manager.emit(analysis_id, agent_name, "waiting", run.progress, f"Retrying agent '{agent_name}'...")

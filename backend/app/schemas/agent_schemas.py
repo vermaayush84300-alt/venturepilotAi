@@ -58,7 +58,7 @@ class StartupAnalysisResponse(BaseModel):
     job_id: Optional[str] = None
     is_ready_for_analysis: bool = True
     active_job: Optional[AnalysisJob] = None
-    preview_message: str = "Your startup is ready for AI multi-agent intelligence analysis. Phase 2 orchestration connects Gemini 1.5 Pro and LangGraph to run 8 specialized agents in parallel."
+    preview_message: str = "Your startup is ready for AI multi-agent intelligence analysis. The configured Gemini model and LangGraph run 8 specialized agents."
     supported_agents: List[Dict[str, str]] = [
         {"id": "market_research", "name": "Market Research Agent", "role": "Analyzes TAM/SAM/SOM, market growth, and macro trends"},
         {"id": "competitor_analysis", "name": "Competitor Analyst Agent", "role": "Maps direct/indirect competitors and competitive advantages"},

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { Header } from "@/components/dashboard/Header";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -12,13 +13,42 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const applyTheme = () => {
+      const preference = localStorage.getItem("vp_theme") || "light";
+      const systemDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.vpTheme = preference === "dark" || (preference === "system" && systemDark) ? "dark" : "light";
+    };
+    applyTheme();
+    window.addEventListener("venturepilot:theme-change", applyTheme);
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    media?.addEventListener?.("change", applyTheme);
+    return () => {
+      window.removeEventListener("venturepilot:theme-change", applyTheme);
+      media?.removeEventListener?.("change", applyTheme);
+    };
+  }, []);
 
   return (
     <ToastProvider>
       <div className="flex h-screen bg-[#F8FAFC] text-slate-900 overflow-hidden font-sans">
         {/* Desktop Sidebar */}
-        <div className="hidden md:flex h-full shrink-0">
-          <Sidebar />
+        <div className={`relative hidden h-full shrink-0 transition-[width] duration-300 ease-in-out md:block ${sidebarCollapsed ? "w-12 border-r border-slate-200 bg-white" : "w-64"}`}>
+          {!sidebarCollapsed ? (
+            <Sidebar onToggleCollapse={() => setSidebarCollapsed(true)} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(false)}
+              className="absolute left-1.5 top-4 z-40 flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-md transition-colors hover:border-indigo-200 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Mobile Sidebar Drawer */}

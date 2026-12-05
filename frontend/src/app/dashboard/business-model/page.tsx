@@ -66,12 +66,12 @@ export default function BusinessModelPage() {
                   <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Pricing Strategy</h5>
                   <ul className="space-y-1.5 text-xs text-slate-700">
                     {Array.isArray(data.pricing_strategy) ? (
-                      data.pricing_strategy.map((p: any, i: number) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <span className="text-brand-600 font-bold">•</span>
-                          <span>{typeof p === "string" ? p : `${p.tier || p.name}: ${p.price || p.details}`}</span>
-                        </li>
-                      ))
+                      data.pricing_strategy.map((p: any, i: number) => {
+                        const label = typeof p === "string"
+                          ? p
+                          : [p.tier || p.name, p.price || p.fee || p.details || p.rate].filter(Boolean).join(": ");
+                        return label ? <li key={i} className="flex items-start gap-1.5 text-sm"><span className="text-brand-600 font-bold">•</span><span>{label}</span></li> : null;
+                      })
                     ) : (
                       <li>{JSON.stringify(data.pricing_strategy)}</li>
                     )}
@@ -84,12 +84,12 @@ export default function BusinessModelPage() {
                   <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Primary Cost Structure</h5>
                   <ul className="space-y-1.5 text-xs text-slate-700">
                     {Array.isArray(data.cost_structure) ? (
-                      data.cost_structure.map((c: any, i: number) => (
-                        <li key={i} className="flex items-start gap-1.5">
-                          <span className="text-slate-400 font-bold">•</span>
-                          <span>{typeof c === "string" ? c : `${c.cost_driver || c.name}: ${c.nature || c.details}`}</span>
-                        </li>
-                      ))
+                      data.cost_structure.map((c: any, i: number) => {
+                        const label = typeof c === "string"
+                          ? c
+                          : [c.cost_driver || c.name || c.category, c.nature || c.details || c.percent].filter(Boolean).join(": ");
+                        return label ? <li key={i} className="flex items-start gap-1.5 text-sm"><span className="text-slate-400 font-bold">•</span><span>{label}</span></li> : null;
+                      })
                     ) : (
                       <li>{JSON.stringify(data.cost_structure)}</li>
                     )}

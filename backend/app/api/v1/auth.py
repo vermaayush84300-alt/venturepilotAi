@@ -62,7 +62,7 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
     # Add welcome notification
     welcome_notif = Notification(
         user_id=new_user.id,
-        title="Welcome to VenturePilot AI! 🚀",
+        title="Welcome to StartupPilot AI! 🚀",
         message=f"Welcome {new_user.full_name}! Create your first startup project or explore the AI Intelligence engine.",
         type="success",
         link="/dashboard/startups/new"

@@ -23,7 +23,7 @@ class ValidationFeasibilityAgent:
         industry = context.get("industry", "Technology")
 
         prompt = f"""
-You are the Customer Validation & Feasibility Agent for VenturePilot AI.
+You are the Customer Validation & Feasibility Agent for StartupPilot AI.
 Evaluate how feasible the following startup concept is, and architect an evidence-gathering validation kit:
 
 Startup: {name}

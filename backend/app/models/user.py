@@ -12,8 +12,8 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), default="", nullable=False)
     theme = Column(String(20), default="light")
-    default_currency = Column(String(10), default="USD")
-    default_country = Column(String(100), default="United States")
+    default_currency = Column(String(10), default="INR")
+    default_country = Column(String(100), default="India")
     notifications_enabled = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

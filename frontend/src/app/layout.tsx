@@ -3,12 +3,9 @@ import "./globals.css";
 import { AuthProvider } from "@/hooks/useAuth";
 
 export const metadata: Metadata = {
-  title: "VenturePilot AI — From Startup Idea to Startup Execution",
+  title: "StartupPilot",
   description:
     "Autonomous multi-agent startup intelligence and execution platform. Researches markets, analyzes competitors, models financials, and drafts execution roadmaps.",
-  icons: {
-    icon: "/favicon.ico",
-  },
 };
 
 export default function RootLayout({

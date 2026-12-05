@@ -144,7 +144,7 @@ export function AgentModuleComingSoon({
               <h3>Planned Multi-Agent Outputs</h3>
             </div>
             <p className="text-xs text-slate-500">
-              Generated via Gemini 1.5 Pro structured JSON schemas in Phase 2.
+              Generated via the configured Gemini model and validated against structured response schemas.
             </p>
             <ul className="space-y-2.5 pt-2">
               {plannedOutputs.map((out, idx) => (
@@ -173,7 +173,7 @@ export function AgentModuleComingSoon({
           <div className="p-4 bg-slate-900 text-slate-100 rounded-xl font-mono text-[11px] overflow-x-auto space-y-1">
             <p className="text-emerald-400"># Phase 2 LangGraph Node Definition</p>
             <p className="text-indigo-300">class {agentName.replace(/\s+/g, "")}Node(BaseVentureAgent):</p>
-            <p className="pl-4 text-slate-300">model = "gemini-1.5-pro"</p>
+            <p className="pl-4 text-slate-300">model = configured by GEMINI_MODEL</p>
             <p className="pl-4 text-slate-300">structured_output = {agentName.replace(/\s+/g, "")}OutputSchema</p>
             <p className="pl-4 text-slate-300">async def execute(self, state: VentureState):</p>
             <p className="pl-8 text-amber-300"># Ingest project parameters</p>

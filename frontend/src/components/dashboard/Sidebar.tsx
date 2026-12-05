@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -19,19 +19,25 @@ import {
   Settings,
   Rocket,
   ChevronRight,
+  ChevronDown,
+  ChevronLeft,
   Workflow,
   Cpu,
   Camera,
+  Search,
+  BrainCircuit,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 interface SidebarProps {
   onCloseMobile?: () => void;
+  onToggleCollapse?: () => void;
 }
 
-export function Sidebar({ onCloseMobile }: SidebarProps) {
+export function Sidebar({ onCloseMobile, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
   const navigationItems = [
     {
@@ -40,6 +46,8 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
         { name: "Overview", href: "/dashboard", icon: LayoutDashboard },
         { name: "My Startups", href: "/dashboard/startups", icon: FolderKanban },
         { name: "AI Workspace", href: "/dashboard/workspace", icon: Sparkles, badge: "LIVE" },
+        { name: "AI Research", href: "/dashboard/research", icon: Search },
+        { name: "ML Intelligence", href: "/dashboard/ml-intelligence", icon: BrainCircuit },
         { name: "Doc & Camera Validator", href: "/dashboard/document-validator", icon: Camera },
       ],
     },
@@ -75,35 +83,49 @@ export function Sidebar({ onCloseMobile }: SidebarProps) {
     <aside className="w-64 h-full bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 select-none">
       <div className="flex flex-col h-full overflow-hidden">
         {/* Brand header */}
-        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-100">
+        <div className="h-20 px-4 flex items-center justify-between border-b border-slate-100 bg-white">
           <Link
             href="/"
             onClick={onCloseMobile}
-            className="flex items-center gap-2.5 group"
-            title="Click to go to Landing Page"
+            aria-label="StartupPilot home"
+            className="group inline-flex min-w-0 rounded-xl transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+            title="StartupPilot"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-700 to-indigo-500 flex items-center justify-center text-white shadow-sm shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              <Rocket className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-900 tracking-tight text-base">
-                  Venture<span className="text-indigo-600">Pilot</span>
-                </span>
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-sm shadow-indigo-500/20 transition-transform group-hover:scale-105">
+                <Rocket className="h-5 w-5" />
               </div>
-              <p className="text-[10px] text-slate-500 font-medium">Idea to Execution</p>
+              <div className="whitespace-nowrap font-bold text-[17px] tracking-tight text-slate-900">Startup<span className="text-indigo-600">Pilot</span></div>
             </div>
           </Link>
+          {onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         {/* Scrollable Navigation */}
         <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-6">
           {navigationItems.map((section, idx) => (
             <div key={idx} className="space-y-1">
-              <h3 className="px-3 text-[11px] font-semibold tracking-wider uppercase text-slate-400">
-                {section.group}
-              </h3>
-              <div className="mt-1 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => setCollapsedSections((current) => ({ ...current, [section.group]: !current[section.group] }))}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                aria-expanded={!collapsedSections[section.group]}
+                aria-controls={`sidebar-group-${idx}`}
+              >
+                <span>{section.group}</span>
+                {collapsedSections[section.group] ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              </button>
+              <div id={`sidebar-group-${idx}`} hidden={collapsedSections[section.group]} className="mt-1 space-y-0.5">
                 {section.items.map((item) => {
                   const isActive =
                     item.href === "/dashboard"

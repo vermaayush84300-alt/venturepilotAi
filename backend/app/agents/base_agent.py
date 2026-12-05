@@ -1,5 +1,5 @@
 """
-Base Agent Interface for VenturePilot AI Phase 2.
+Base Agent Interface for StartupPilot AI Phase 2.
 Designed for seamless integration with Gemini API and LangGraph.
 """
 from abc import ABC, abstractmethod
@@ -16,7 +16,7 @@ class BaseVentureAgent(ABC):
     async def analyze(self, project_data: Dict[str, Any]) -> AgentResult:
         """
         Executes agent intelligence task.
-        In Phase 2, this will call Gemini 1.5 Pro with structured function calling / Pydantic outputs.
+        Live analyses call the configured Gemini model with Pydantic-validated outputs.
         """
         raise NotImplementedError("Phase 2 implementation pending.")
 

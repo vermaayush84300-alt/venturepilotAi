@@ -1,150 +1,93 @@
-# VenturePilot AI — Autonomous Multi-Agent Startup Intelligence Platform
+# StartupPilot AI
 
-> **"From Startup Idea to Startup Execution"**
+StartupPilot is a startup planning workspace built with Next.js, FastAPI, SQLAlchemy, and the official Google GenAI Python SDK. This repository includes live Gemini features, clearly labeled demo data, document-grounded research, editable finance calculations, customer clustering, and runtime request monitoring.
 
-VenturePilot AI is an AI-powered multi-agent startup intelligence and execution platform. It transforms raw founder concepts into validated, investor-ready startup blueprints using 8 specialized autonomous agents orchestrated via **LangGraph StateGraph** and **Google Gemini 1.5 Pro**.
+## What works today
 
----
+- **AI workspace:** eight startup analysis agents run through a Python orchestrator. Independent market and competitor research runs concurrently; dependent agents run in order. Failed agents are reported as partial/failed and can be retried individually.
+- **Gemini:** server-side API integration using `google-genai`. The Gemini key must stay in the backend environment; never use a `NEXT_PUBLIC_` key.
+- **AI Research:** PDF, DOCX, TXT, MD, CSV, and JSON documents are extracted, chunked, indexed with Gemini embeddings, and retrieved by project before Gemini answers. PNG/JPG/WEBP notes can be transcribed and assessed with Gemini Vision. Source passage citations, research history, and Markdown exports are available. Research is limited to uploaded project documents; web research is not part of this RAG endpoint.
+- **Financial Planning:** forecasts and scenarios are calculated from editable assumptions, including fixed costs, acquisition spend, variable costs, customer life, and conversion. Outputs are estimates, not verified results.
+- **ML Intelligence:** customer segmentation runs KMeans models on a user uploaded CSV, imputes missing numeric values, scales features, and compares silhouette scores. It does not claim supervised prediction accuracy.
+- **Monitoring:** request count, 5xx count, average and p95 response time, and saved agent status counts. Runtime HTTP counters are process local and reset on restart.
+- **Demo Mode:** uses a fixed illustrative benchmark dataset. Demo outputs are examples, not live market research or verified company data.
 
-## 🌟 Architecture & Capabilities
+The feature audit and remaining limitations are documented in [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
-VenturePilot AI choreographs 8 specialized autonomous agents in a stateful, dependency-aware pipeline:
+## Stack and data
 
-```
-                  USER STARTUP IDEA
-                          │
-                          ▼
-              STARTUP CONTEXT ANALYZER
-                          │
-                          ▼
-            CENTRAL AI ORCHESTRATOR (LangGraph)
-                          │
-          ┌───────────────┴───────────────┐
-          ▼                               ▼
-[1. Market Research Agent]   [2. Competitor Intelligence Agent]
-          │ (Parallel Fan-Out)            │
-          └───────────────┬───────────────┘
-                          ▼ (Fan-In)
-              [3. Business Model Agent]
-                          │ (Monetization & Value Prop)
-                          ▼
-            [4. Financial Intelligence Agent]
-                          │ (3-Year P&L & Break-Even)
-                          ▼
-                 [5. Risk Assessor Agent]
-                          │ (Pre-Mortem Failure Audit)
-                          ▼
-            [6. Validation & Feasibility Agent]
-                          │ (Mom-Test Script & MVP Experiments)
-          ┌───────────────┴───────────────┐
-          ▼                               ▼
-[7. Investor Pitch Architect]   [8. Execution Roadmap Planner]
-          │ (12-Slide VC Deck)            │ (90-Day Sprints & Backlog)
-          └───────────────┬───────────────┘
-                          ▼ (Fan-In)
-             EXECUTIVE FOUNDER BLUEPRINT
-                          │
-                          ▼
-        LIVE FRONTEND WORKSPACE & AGENT MODULES
-```
-
----
-
-## 🚀 Key Features
-
-### 1. Central Multi-Agent Intelligence Cockpit (`/dashboard/workspace`)
-- **Interactive LangGraph Topology Visualizer**: Real-time status badges (`waiting`, `running`, `completed`, `failed`) for each of the 8 agents.
-- **Dual Execution Modes**:
-  - **🧪 Demo Mode**: Uses the FarmConnect AI benchmark dataset. Guaranteed 100% reliable execution for judge presentations without requiring API keys.
-  - **⚡ Live AI Mode**: Live structured generation using **Google Gemini 1.5 Pro** and search adapters.
-- **Server-Sent Events (SSE) Live Stream**: Terminal-style activity feed with timestamps, agent step logs, and live progress percentage bar (0% - 100%).
-- **Interactive Executive Blueprint**:
-  - TAM / SAM / SOM market sizing snapshot
-  - Unit economics and target break-even milestone
-  - Defensible moats and unaddressed market gaps
-  - Pre-mortem risk matrix and safeguard playbook
-  - Customer discovery interview questions and MVP experiment designs
-  - 12-slide structured venture pitch narrative
-  - 90-day milestone sprint deliverables and task backlog
-- **Export & Sharing**: One-click Copy Markdown Blueprint, Download Markdown File, and Export Raw JSON.
-- **Fault-Tolerant Retries**: Retry any individual agent without re-running the entire graph.
-
-### 2. Eight Dedicated Agent Deep-Dive Views
-Each of the 8 agents has a dedicated dashboard route with a startup selector and tailored UI visualizations:
-- `/dashboard/market-research` — TAM/SAM/SOM metrics, customer archetypes, macro tailwinds
-- `/dashboard/competitors` — Direct competitor comparison matrix, market gaps, defensible moats
-- `/dashboard/business-model` — Value proposition, revenue channels, pricing tiers, cost drivers
-- `/dashboard/financial-planning` — Initial capital needed, monthly burn rate, break-even target, 3-year growth scenarios
-- `/dashboard/risk-analysis` — Severity heatmap, vulnerability hazards, actionable safeguards
-- `/dashboard/validation` — Problem-solution fit score, Mom-Test discovery script, lean MVP experiments
-- `/dashboard/pitch-deck` — 12-slide presentation structure with key points and visual design suggestions
-- `/dashboard/execution-roadmap` — 90-day operational Gantt milestones, priority backlog with suggested roles
-
-### 3. Startup Project Management
-- Full CRUD with SQLite database persistence
-- Multi-step creation wizard with Zod validation
-- In-place quick editing, duplication, and search/filter controls
-- Startup detail page with direct launch actions into the AI Workspace
-
----
-
-## 🛠️ Technology Stack
-
-| Layer | Technologies |
+| Layer | Technology |
 |---|---|
-| **Frontend** | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Lucide React, Recharts |
-| **Backend** | Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy, Uvicorn |
-| **AI & Multi-Agent** | LangGraph (StateGraph), Google Gemini API (`gemini-1.5-flash` / `gemini-1.5-pro`), Server-Sent Events (SSE) |
-| **Database** | SQLite (`venturepilot.db`) |
+| Frontend | Next.js 14, React, TypeScript, Tailwind CSS, Recharts |
+| Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy |
+| AI | Google GenAI SDK (`google-genai`), Gemini generation and embeddings |
+| Local database | Existing SQLite database (`venturepilot.db`) |
+| Production database | PostgreSQL through `DATABASE_URL` |
 
----
+The app keeps the existing database architecture. SQLAlchemy `create_all` adds new tables on startup; versioned Alembic migrations are not configured yet. Back up production data before deployments that change schema.
 
-## ⚡ Quick Start & Run Instructions
+## Local setup (PowerShell)
 
-### 1. Prerequisites
-- **Node.js**: v18.0.0 or higher
-- **Python**: 3.10 or higher
-- **npm**: 9.0 or higher
+From the repository root:
 
-### 2. Configure Environment Variables
-Copy the `.env.example` file:
-```bash
-cp .env.example .env
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r backend/requirements.txt
+Copy-Item backend/.env.example backend/.env
+Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-To enable **Live Gemini Mode**, add your API key in `backend/.env` (or root `.env`):
-```ini
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-1.5-flash
-```
-*(Note: If no API key is provided, the platform seamlessly defaults to **Demo Mode**, ensuring 100% reliable evaluation for hackathons!)*
+Add `GEMINI_API_KEY` to `backend/.env`, then start the API:
 
-### 3. Run Backend (Terminal 1)
-```bash
-# Navigate to repository root
+```powershell
 python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-API runs at: `http://127.0.0.1:8000`
-Interactive Swagger Docs at: `http://127.0.0.1:8000/docs`
 
-### 4. Run Frontend (Terminal 2)
-```bash
-cd frontend
-npm install
+In another terminal:
+
+```powershell
+Set-Location frontend
+npm ci
 npm run dev
 ```
-Frontend runs at: `http://localhost:3000`
 
----
+Open `http://localhost:3000`. API docs are at `http://127.0.0.1:8000/docs` and the database-backed health check is `/api/v1/health`.
 
-## 🧪 Testing the User Journey
+If startup reports `cannot import name 'genai' from 'google'`, install the project dependency in the same Python environment used to launch Uvicorn:
 
-1. Open `http://localhost:3000` — explore the modern landing page.
-2. Click **Get Started** or **Dashboard** → View active startups and honest metrics.
-3. Open **AI Workspace** (`/dashboard/workspace`):
-   - Select any startup (e.g. *QuantumPay Network* or *FarmConnect AI*).
-   - Select **Demo Mode** or **Live Gemini AI**.
-   - Click **Launch Multi-Agent Analysis**.
-   - Watch the live SSE progress bar and execution logs as each of the 8 agents completes.
-   - Inspect the **Executive Founder Blueprint**, click on any agent card to see full reports, and click **Export Blueprint**.
-4. Visit any of the 8 agent tabs (e.g. `/dashboard/financial-planning` or `/dashboard/pitch-deck`) to see dedicated deep-dive views!
+```powershell
+python -m pip install --upgrade google-genai
+python -c "from google import genai; print('Gemini SDK import works')"
+```
+
+Do not install the unrelated `google` package. Confirm `python` and `python -m pip` point to the active virtual environment.
+
+## Environment and deployment
+
+Use [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example), and [DEPLOYMENT.md](DEPLOYMENT.md). For Vercel, set `NEXT_PUBLIC_API_BASE_URL` to the deployed API URL plus `/api/v1`. For Render/Railway, configure `GEMINI_API_KEY`, a persistent PostgreSQL `DATABASE_URL`, a strong `JWT_SECRET`, HTTPS `FRONTEND_URL` and `BACKEND_URL`, and exact `CORS_ORIGINS` in the provider's secret settings.
+
+The Render blueprint is [render.yaml](render.yaml). The backend Docker image is [backend/Dockerfile](backend/Dockerfile). Never commit `.env` files or credentials.
+
+## Checks
+
+```powershell
+python -m unittest discover -s backend/tests -v
+python -m compileall -q backend
+Set-Location frontend
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+CI runs backend unit tests and frontend lint, type checking, and production build. Gemini network calls are not made by the unit tests.
+
+## Current limitations
+
+- AI evaluation benchmarking and persisted evaluation comparisons are not implemented.
+- RAG currently indexes uploaded document content only; external web sources are not implemented.
+- ML currently provides unsupervised customer segmentation; demand forecasting and churn models need suitable historical datasets and are not implemented.
+- Monitoring does not yet persist Gemini token usage, estimated cost, or model latency. Request aggregates are memory only, and rate limiting is currently limited to AI routes.
+- Finance scenario multipliers are planning sensitivities, not evidence-based market scenarios. Taxes, seasonality, changing expenses, financing, and churn are not modeled.
+- Production database migrations, persistent shared rate limiting, and admin-role authorization for monitoring remain deployment work.

@@ -144,7 +144,7 @@ export interface ResearchSourceItem {
 export interface AnalysisRunData {
   analysis_id: string;
   project_id: string;
-  status: "running" | "completed" | "failed" | "none";
+  status: "running" | "completed" | "partial" | "failed" | "none";
   mode: "live" | "demo";
   progress: number;
   started_at?: string;
@@ -155,7 +155,7 @@ export interface AnalysisRunData {
 }
 
 export interface AgentRunState {
-  status: "waiting" | "running" | "completed" | "failed";
+  status: "waiting" | "running" | "completed" | "partial" | "failed";
   started_at?: string;
   completed_at?: string;
   has_output: boolean;
@@ -165,7 +165,7 @@ export interface AgentRunState {
 export interface AnalysisStreamEvent {
   analysis_id: string;
   agent_name: string;
-  status: "waiting" | "running" | "completed" | "failed";
+  status: "waiting" | "running" | "completed" | "partial" | "failed";
   progress: number;
   message: string;
   timestamp: string;

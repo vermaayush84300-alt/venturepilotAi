@@ -92,7 +92,7 @@ export default function DashboardOverviewPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Welcome to VenturePilot AI
+              Welcome to StartupPilot AI
             </h1>
             <Badge variant="brand">Phase 1</Badge>
           </div>
@@ -131,7 +131,7 @@ export default function DashboardOverviewPage() {
               <p className="text-3xl font-bold text-slate-900 mt-1">
                 {data?.total_startups ?? 0}
               </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Stored in SQLite database</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Saved to your project workspace</p>
             </div>
             <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
               <FolderKanban className="w-6 h-6" />
@@ -382,7 +382,7 @@ export default function DashboardOverviewPage() {
                     <Activity className="w-4 h-4 text-brand-600" />
                     Recent Activity
                   </CardTitle>
-                  <span className="text-[11px] text-slate-400">Live SQLite Log</span>
+                  <span className="text-[11px] text-slate-400">Recent project activity</span>
                 </div>
               </CardHeader>
               <CardContent className="pt-0">

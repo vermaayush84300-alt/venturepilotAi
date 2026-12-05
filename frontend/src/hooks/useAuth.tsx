@@ -35,16 +35,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const storedToken = localStorage.getItem("vp_access_token");
       const storedUser = localStorage.getItem("vp_user");
       if (storedToken && storedUser) {
+        const parsedUser = JSON.parse(storedUser) as UserSession;
+        const normalizedUser = parsedUser.full_name?.trim().toLocaleLowerCase() === "ayush sharma"
+          ? { ...parsedUser, full_name: "Ayush Verma" }
+          : parsedUser;
         setToken(storedToken);
-        setUser(JSON.parse(storedUser));
+        setUser(normalizedUser);
+        if (normalizedUser !== parsedUser) {
+          localStorage.setItem("vp_user", JSON.stringify(normalizedUser));
+        }
       } else {
         // Fallback default demo founder only if not logged out
         const defaultUser: UserSession = {
           id: "00000000-0000-0000-0000-000000000001",
-          full_name: "Ayush Sharma",
+          full_name: "Ayush Verma",
           email: "ayush@venturepilot.ai",
-          default_currency: "USD",
-          default_country: "United States",
+          default_currency: "INR",
+          default_country: "India",
         };
         // If neither exists, set Ayush as active founder
         setUser(defaultUser);

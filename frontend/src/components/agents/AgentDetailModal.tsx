@@ -30,6 +30,7 @@ interface AgentDetailModalProps {
   agentName: string;
   data: any;
   sources?: any[];
+  isDemo?: boolean;
 }
 
 export function AgentDetailModal({
@@ -39,6 +40,7 @@ export function AgentDetailModal({
   agentName,
   data,
   sources = [],
+  isDemo = false,
 }: AgentDetailModalProps) {
   if (!isOpen || !data) return null;
 
@@ -51,22 +53,32 @@ export function AgentDetailModal({
       maxWidth="2xl"
     >
       <div className="space-y-6 max-h-[75vh] overflow-y-auto pr-2 text-slate-800 text-sm">
+        {isDemo && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <strong>Demo sample:</strong> This is predefined FarmConnect example data, not an analysis of your startup.
+          </div>
+        )}
+        {data.research_status === "partial" && (
+          <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
+            <strong>More evidence needed:</strong> {data.research_message || "This section has no verified external sources."}
+          </div>
+        )}
         {/* Render dynamically based on agentKey */}
         {agentKey === "market_research" && <MarketResearchView data={data} />}
         {agentKey === "competitor_analysis" && <CompetitorView data={data} />}
         {agentKey === "business_model" && <BusinessModelView data={data} />}
-        {agentKey === "financial_analysis" && <FinancialView data={data} />}
+        {agentKey === "financial_analysis" && <FinancialView data={data} isDemo={isDemo} />}
         {agentKey === "risk_analysis" && <RiskView data={data} />}
         {agentKey === "validation_analysis" && <ValidationView data={data} />}
         {agentKey === "pitch_outline" && <PitchView data={data} />}
         {agentKey === "execution_roadmap" && <ExecutionView data={data} />}
 
         {/* Citations & Sources if any */}
-        {sources && sources.length > 0 && (
+        {!isDemo && sources && sources.length > 0 && (
           <div className="border-t border-slate-100 pt-5 mt-6">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1.5">
               <ExternalLink className="w-3.5 h-3.5" />
-              Verified Citations & Market Intelligence Sources
+              Research Sources
             </h4>
             <div className="space-y-2">
               {sources.map((s, idx) => (
@@ -102,9 +114,9 @@ export function AgentDetailModal({
 
 // 1. MARKET RESEARCH VIEW
 function MarketResearchView({ data }: { data: any }) {
-  const tamVal = data.tam?.value || data.tam?.size || "$12.4B";
-  const samVal = data.sam?.value || data.sam?.size || "$3.1B";
-  const somVal = data.som?.value || data.som?.size || "$450M";
+  const tamVal = data.tam?.value || data.tam?.size || "Not available";
+  const samVal = data.sam?.value || data.sam?.size || "Not available";
+  const somVal = data.som?.value || data.som?.size || "Not available";
 
   return (
     <div className="space-y-5">
@@ -121,7 +133,7 @@ function MarketResearchView({ data }: { data: any }) {
         <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">TAM (Total Addressable)</span>
           <p className="text-2xl font-bold text-slate-900 mt-1">{tamVal}</p>
-          <p className="text-xs text-slate-500 mt-1">{data.tam?.description || "Global addressable industry universe"}</p>
+          <p className="text-xs text-slate-500 mt-1">{data.tam?.methodology || data.tam?.description || "No estimate provided"}</p>
         </div>
         <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">SAM (Serviceable)</span>
@@ -131,7 +143,7 @@ function MarketResearchView({ data }: { data: any }) {
         <div className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">SOM (Obtainable)</span>
           <p className="text-2xl font-bold text-emerald-600 mt-1">{somVal}</p>
-          <p className="text-xs text-slate-500 mt-1">{data.som?.description || "Realistic 3-5 year market capture"}</p>
+          <p className="text-xs text-slate-500 mt-1">{data.som?.methodology || data.som?.description || "No estimate provided"}</p>
         </div>
       </div>
 
@@ -189,12 +201,12 @@ function CompetitorView({ data }: { data: any }) {
               <div key={i} className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-900 text-sm">{comp.name}</span>
-                  <Badge variant="secondary">{comp.pricing_model || "Established"}</Badge>
+                  <Badge variant="secondary">{comp.pricing || "Pricing not found"}</Badge>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">{comp.description}</p>
                 <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col gap-1 text-[11px]">
-                  <span className="text-emerald-700"><strong>Advantage:</strong> {comp.strengths || comp.moat || "Strong brand recognition"}</span>
-                  <span className="text-amber-700"><strong>Vulnerability:</strong> {comp.weaknesses || "Legacy tech, high friction onboarding"}</span>
+                  <span className="text-emerald-700"><strong>Advantage:</strong> {Array.isArray(comp.strengths) ? comp.strengths.join("; ") : comp.strengths || comp.moat || "Not established from sources"}</span>
+                  <span className="text-amber-700"><strong>Vulnerability:</strong> {Array.isArray(comp.weaknesses) ? comp.weaknesses.join("; ") : comp.weaknesses || "Not established from sources"}</span>
                 </div>
               </div>
             ))}
@@ -249,7 +261,7 @@ function BusinessModelView({ data }: { data: any }) {
       <div className="bg-indigo-50/60 p-4 rounded-xl border border-indigo-100">
         <div className="flex items-center justify-between mb-1">
           <span className="text-xs font-bold text-indigo-700 uppercase tracking-wider">Business Architecture</span>
-          <Badge variant="brand">{data.business_model_type || "SaaS + Marketplace"}</Badge>
+          <Badge variant="brand">{data.business_model_type || "Not provided"}</Badge>
         </div>
         <h4 className="font-bold text-slate-900 text-base mt-1 mb-1">Value Proposition</h4>
         <p className="text-slate-700 text-xs leading-relaxed">{data.value_proposition}</p>
@@ -263,7 +275,7 @@ function BusinessModelView({ data }: { data: any }) {
             {data.revenue_streams.map((rev: any, i: number) => (
               <div key={i} className="p-3 bg-white rounded-lg border border-slate-200 shadow-xs">
                 <span className="font-semibold text-slate-900 text-xs">{rev.stream_name || rev.name || `Stream ${i+1}`}</span>
-                <p className="text-xs text-slate-600 mt-1">{rev.pricing_model || rev.description}</p>
+                <p className="text-xs text-slate-600 mt-1">{[rev.pricing_model, rev.description, rev.model, rev.rate].filter(Boolean).join(" · ") || "Details not supplied"}</p>
                 {rev.estimated_share && (
                   <Badge variant="secondary" className="mt-2 text-[10px]">
                     {rev.estimated_share} of total revenue
@@ -277,14 +289,17 @@ function BusinessModelView({ data }: { data: any }) {
 
       {/* Pricing Strategy & Key Partners */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {data.pricing_strategy && (
+        {Array.isArray(data.pricing_strategy) && data.pricing_strategy.length > 0 && (
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
             <h5 className="font-semibold text-slate-900 text-xs mb-2">Pricing Strategy</h5>
             <ul className="space-y-1 text-xs text-slate-600">
               {Array.isArray(data.pricing_strategy) ? (
-                data.pricing_strategy.map((p: any, i: number) => (
-                  <li key={i}>• {typeof p === "string" ? p : `${p.tier || p.name}: ${p.price || p.details}`}</li>
-                ))
+                data.pricing_strategy.map((p: any, i: number) => {
+                  const label = typeof p === "string"
+                    ? p
+                    : [p.tier || p.name, p.price || p.fee || p.details].filter(Boolean).join(": ");
+                  return label ? <li key={i}>• {label}</li> : null;
+                })
               ) : (
                 <li>{JSON.stringify(data.pricing_strategy)}</li>
               )}
@@ -292,14 +307,17 @@ function BusinessModelView({ data }: { data: any }) {
           </div>
         )}
 
-        {data.cost_structure && (
+        {Array.isArray(data.cost_structure) && data.cost_structure.length > 0 && (
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
             <h5 className="font-semibold text-slate-900 text-xs mb-2">Primary Cost Drivers</h5>
             <ul className="space-y-1 text-xs text-slate-600">
               {Array.isArray(data.cost_structure) ? (
-                data.cost_structure.map((c: any, i: number) => (
-                  <li key={i}>• {typeof c === "string" ? c : `${c.cost_driver || c.name}: ${c.nature || c.details}`}</li>
-                ))
+                data.cost_structure.map((c: any, i: number) => {
+                  const label = typeof c === "string"
+                    ? c
+                    : [c.cost_driver || c.name || c.category, c.nature || c.details || c.percent].filter(Boolean).join(": ");
+                  return label ? <li key={i}>• {label}</li> : null;
+                })
               ) : (
                 <li>{JSON.stringify(data.cost_structure)}</li>
               )}
@@ -312,50 +330,55 @@ function BusinessModelView({ data }: { data: any }) {
 }
 
 // 4. FINANCIAL VIEW
-function FinancialView({ data }: { data: any }) {
-  const currency = data.currency || "USD";
+function FinancialView({ data, isDemo }: { data: any; isDemo: boolean }) {
+  const currency = data.currency || "INR";
+  const money = (value: number) => new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(value || 0));
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-100">
-          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Initial Capital Needed</span>
+          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Starting Capital Entered</span>
           <p className="text-2xl font-bold text-emerald-950 mt-1">
-            ${Number(data.initial_investment || 50000).toLocaleString()} {currency}
+            {data.initial_investment != null ? money(data.initial_investment) : "Not provided"}
           </p>
-          <p className="text-xs text-emerald-700 mt-1">Runway foundation for launch</p>
+          <p className="text-xs text-emerald-700 mt-1">Founder-provided budget; not a funding recommendation</p>
         </div>
         <div className="p-4 bg-amber-50 rounded-xl border border-amber-100">
           <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Monthly Burn Rate</span>
           <p className="text-2xl font-bold text-amber-950 mt-1">
-            ${Number(data.monthly_expenses || 8500).toLocaleString()} {currency}
+            {data.monthly_expenses != null ? money(data.monthly_expenses) : "Not provided"}
           </p>
           <p className="text-xs text-amber-700 mt-1">Estimated operational costs</p>
         </div>
         <div className="p-4 bg-blue-50 rounded-xl border border-blue-100">
           <span className="text-xs font-bold text-blue-800 uppercase tracking-wider">Break-Even Milestone</span>
           <p className="text-2xl font-bold text-blue-950 mt-1">
-            {data.break_even?.months || "Month 14"}
+            {data.break_even?.estimated_month != null ? `Month ${data.break_even.estimated_month}` : "Not calculated"}
           </p>
-          <p className="text-xs text-blue-700 mt-1">{data.break_even?.customers_required || "180 active customers"}</p>
+          <p className="text-xs text-blue-700 mt-1">{data.break_even?.target_monthly_customers ? `${data.break_even.target_monthly_customers} customers at break-even` : "Enter financial assumptions to estimate"}</p>
         </div>
       </div>
 
       {/* Scenarios Table */}
-      {data.scenarios && (
+      {data.scenarios && Object.keys(data.scenarios).length > 0 ? (
         <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
           <div className="p-3 bg-slate-50 border-b border-slate-200 font-semibold text-xs text-slate-800">
-            3-Year Pro-Forma Scenarios
+            {isDemo ? "Demo Sample · 3-Year Scenarios" : "3-Year Scenarios"}
           </div>
           <div className="p-3 space-y-2 text-xs">
             {Object.entries(data.scenarios).map(([key, val]: any) => (
               <div key={key} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200/60">
                 <span className="font-bold capitalize text-slate-900">{key} Scenario</span>
-                <span className="text-slate-600">Year 1: <strong>${Number(val.year_1_revenue || val.y1 || 45000).toLocaleString()}</strong></span>
-                <span className="text-slate-600">Year 2: <strong>${Number(val.year_2_revenue || val.y2 || 190000).toLocaleString()}</strong></span>
-                <span className="text-emerald-700 font-bold">Year 3: <strong>${Number(val.year_3_revenue || val.y3 || 680000).toLocaleString()}</strong></span>
+                <span className="text-slate-600">Month 12: <strong>{val.month_12_revenue != null ? money(val.month_12_revenue) : "N/A"}</strong></span>
+                <span className="text-slate-600">Month 24: <strong>{val.month_24_revenue != null ? money(val.month_24_revenue) : "N/A"}</strong></span>
+                <span className="text-emerald-700 font-bold">Month 36: <strong>{val.month_36_revenue != null ? money(val.month_36_revenue) : "N/A"}</strong></span>
               </div>
             ))}
           </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+          Forecast scenarios are not calculated from this startup’s inputs yet. Add assumptions in Financial Planning to create them.
         </div>
       )}
     </div>
@@ -375,7 +398,7 @@ function RiskView({ data }: { data: any }) {
           variant={data.overall_risk_level === "High" ? "danger" : data.overall_risk_level === "Low" ? "success" : "warning"}
           className="text-sm px-3 py-1 font-bold"
         >
-          {data.overall_risk_level || "Medium"} Risk
+          {data.overall_risk_level || "Not assessed"} Risk
         </Badge>
       </div>
 
@@ -388,10 +411,10 @@ function RiskView({ data }: { data: any }) {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-900 text-xs flex items-center gap-1.5">
                   <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                  {r.risk || r.hazard || r.title}
+                  {r.risk || r.hazard || r.title || r.description || "Risk details not provided"}
                 </span>
                 <Badge variant={r.severity === "High" ? "danger" : "secondary"} className="text-[10px]">
-                  {r.severity || "Medium"} Severity
+                  {r.severity || "Unrated"} Severity
                 </Badge>
               </div>
               <p className="text-xs text-slate-600"><strong>Mitigation:</strong> {r.mitigation || r.safeguard}</p>

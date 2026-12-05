@@ -10,8 +10,8 @@ import {
   AnalysisStreamEvent,
 } from "@/types";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8001/api/v1";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
 class ApiService {
   private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -19,6 +19,9 @@ class ApiService {
     const headers = {
       "Content-Type": "application/json",
       Accept: "application/json",
+      ...(typeof window !== "undefined" && localStorage.getItem("vp_access_token")
+        ? { Authorization: `Bearer ${localStorage.getItem("vp_access_token")}` }
+        : {}),
       ...options.headers,
     };
 
@@ -50,7 +53,7 @@ class ApiService {
       return await response.json();
     } catch (error: any) {
       if (error.name === "TypeError" && error.message.includes("fetch")) {
-        throw new Error("Unable to connect to VenturePilot AI backend server. Please verify backend is running on port 8001.");
+        throw new Error("Unable to connect to StartupPilot AI backend server. Please verify the backend URL in your frontend environment settings.");
       }
       throw error;
     }
@@ -64,6 +67,21 @@ class ApiService {
   // Projects CRUD
   async getProjects(): Promise<Project[]> {
     return this.request<Project[]>("/projects");
+  }
+
+  async researchProject(projectId: string, query: string): Promise<any> {
+    return this.request<any>("/documents/research", {
+      method: "POST",
+      body: JSON.stringify({ project_id: projectId, query }),
+    });
+  }
+
+  async getResearchHistory(projectId: string): Promise<any[]> {
+    return this.request<any[]>(`/documents/research/history/${projectId}`);
+  }
+
+  async getMonitoringMetrics(): Promise<any> {
+    return this.request<any>("/monitoring/metrics");
   }
 
   async getProject(id: string): Promise<Project> {
@@ -186,6 +204,26 @@ class ApiService {
   // Profile
   async getProfile(): Promise<UserProfile> {
     return this.request<UserProfile>("/profile");
+  }
+
+  async calculateFinances(projectId: string, assumptions: {
+    product_price: number; expected_customers: number; conversion_rate: number;
+    monthly_expenses: number; initial_investment: number; growth_rate: number;
+    monthly_acquisition_spend?: number; variable_cost_per_customer?: number; customer_lifetime_months?: number;
+  }): Promise<any> {
+    return this.request<any>(`/intelligence/${projectId}/calculate-finances`, {
+      method: "POST", body: JSON.stringify(assumptions),
+    });
+  }
+
+  async saveArtifact(projectId: string, artifactType: string, data: Record<string, unknown>): Promise<any> {
+    return this.request<any>(`/intelligence/${projectId}/artifact`, {
+      method: "POST", body: JSON.stringify({ artifact_type: artifactType, data }),
+    });
+  }
+
+  async getIntelligenceData(projectId: string): Promise<any> {
+    return this.request<any>(`/intelligence/${projectId}/data`);
   }
 
   async updateProfile(data: { full_name?: string; email?: string }): Promise<UserProfile> {

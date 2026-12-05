@@ -23,7 +23,7 @@ class RiskAnalysisAgent:
         country = context.get("country", "Global")
 
         prompt = f"""
-You are the Risk Assessor Agent for VenturePilot AI.
+You are the Risk Assessor Agent for StartupPilot AI.
 Conduct a rigorous pre-mortem risk assessment across Market, Technical, Operational, Financial, Legal/Regulatory, and Security categories for:
 
 Startup: {name}
