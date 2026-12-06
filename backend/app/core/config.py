@@ -47,7 +47,8 @@ class Settings:
     PROJECT_NAME: str = "StartupPilot AI Backend"
     VERSION: str = "2.0.0"
     API_V1_PREFIX: str = "/api/v1"
-    BACKEND_URL: str = os.getenv("BACKEND_URL", "http://127.0.0.1:8000")
+    _production = os.getenv("APP_ENV", "development").strip().lower() == "production"
+    BACKEND_URL: str = os.getenv("BACKEND_URL", "" if _production else "http://127.0.0.1:8000").strip().rstrip("/")
 
     # Database
     DATABASE_URL: str = _normalize_db_url(
@@ -56,7 +57,7 @@ class Settings:
 
     # Security
     APP_ENV: str = os.getenv("APP_ENV", "development").strip().lower()
-    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:3000").strip().rstrip("/")
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "" if _production else "http://localhost:3000").strip().rstrip("/")
     JWT_SECRET: str = os.getenv(
         "JWT_SECRET", os.getenv("SECRET_KEY", "venturepilot_super_secret_jwt_key_hackathon_2026")
     )
@@ -86,7 +87,9 @@ class Settings:
     # Local assistant provider. The Chrome extension sends the selected page
     # context to this backend; Ollama handles the answer without Gemini.
     ASSISTANT_PROVIDER: str = os.getenv("ASSISTANT_PROVIDER", "ollama").strip().lower()
-    OLLAMA_BASE_URL: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    OLLAMA_BASE_URL: str = os.getenv(
+        "OLLAMA_BASE_URL", "" if _production else "http://127.0.0.1:11434"
+    ).strip().rstrip("/")
     OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
     OLLAMA_TIMEOUT_SECONDS: int = int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "180"))
     OLLAMA_TEMPERATURE: float = float(os.getenv("OLLAMA_TEMPERATURE", "0.15"))
@@ -103,8 +106,8 @@ class Settings:
                 raise RuntimeError("Set GEMINI_API_KEY before starting in production.")
             if settings.ASSISTANT_PROVIDER != "ollama" and settings.GEMINI_MODEL not in settings.ALLOWED_GEMINI_MODELS:
                 raise RuntimeError("GEMINI_MODEL must be one of the supported models configured by this application.")
-            if not settings.FRONTEND_URL.startswith("https://") or not settings.BACKEND_URL.startswith("https://"):
-                raise RuntimeError("Production FRONTEND_URL and BACKEND_URL must use HTTPS origins.")
+            if any(url and not url.startswith("https://") for url in (settings.FRONTEND_URL, settings.BACKEND_URL)):
+                raise RuntimeError("Production FRONTEND_URL and BACKEND_URL must use HTTPS origins when configured.")
 
 
 settings = Settings()

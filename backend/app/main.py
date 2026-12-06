@@ -25,21 +25,22 @@ def init_db():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        user = db.query(User).filter(User.id == settings.DEFAULT_USER_ID).first()
-        if not user:
-            user = User(
-                id=settings.DEFAULT_USER_ID,
-                full_name=settings.DEFAULT_USER_NAME,
-                email=settings.DEFAULT_USER_EMAIL,
-                hashed_password=""
-            )
-            db.add(user)
-            db.commit()
-        elif user.full_name != settings.DEFAULT_USER_NAME:
-            # Refresh only the demo display name; keep the existing account ID,
-            # email, credentials, and all project ownership intact.
-            user.full_name = settings.DEFAULT_USER_NAME
-            db.commit()
+        if settings.APP_ENV != "production":
+            user = db.query(User).filter(User.id == settings.DEFAULT_USER_ID).first()
+            if not user:
+                user = User(
+                    id=settings.DEFAULT_USER_ID,
+                    full_name=settings.DEFAULT_USER_NAME,
+                    email=settings.DEFAULT_USER_EMAIL,
+                    hashed_password=""
+                )
+                db.add(user)
+                db.commit()
+            elif user.full_name != settings.DEFAULT_USER_NAME:
+                # Refresh only the demo display name; keep the existing account ID,
+                # email, credentials, and all project ownership intact.
+                user.full_name = settings.DEFAULT_USER_NAME
+                db.commit()
     finally:
         db.close()
 

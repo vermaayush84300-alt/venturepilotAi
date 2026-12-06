@@ -79,9 +79,9 @@ Do not install the unrelated `google` package. Confirm `python` and `python -m p
 
 ## Environment and deployment
 
-Use [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example), and [DEPLOYMENT.md](DEPLOYMENT.md). For Vercel, set `NEXT_PUBLIC_API_BASE_URL` to the deployed API URL plus `/api/v1`. For Render/Railway, configure a reachable Ollama service URL for chat, a persistent PostgreSQL `DATABASE_URL`, a strong `JWT_SECRET`, HTTPS `FRONTEND_URL` and `BACKEND_URL`, and exact `CORS_ORIGINS`. Set `GEMINI_API_KEY` only if you also want the Gemini-dependent research/analysis modules.
+Use [backend/.env.example](backend/.env.example), [frontend/.env.example](frontend/.env.example), and [DEPLOYMENT.md](DEPLOYMENT.md). The repository has a Vercel multi-service setup; select **Services** as the Framework Preset and configure a persistent PostgreSQL `DATABASE_URL` and strong `JWT_SECRET`. For deployed assistant chat, configure an Ollama URL reachable from the cloud. Set `GEMINI_API_KEY` only if you also want the Gemini-dependent research/analysis modules.
 
-The Render blueprint is [render.yaml](render.yaml). The backend Docker image is [backend/Dockerfile](backend/Dockerfile). Never commit `.env` files or credentials.
+For a backend-only Render Web Service, use [backend/Dockerfile](backend/Dockerfile) with the repository root as Docker context; setup steps are in [DEPLOYMENT.md](DEPLOYMENT.md). [render.yaml](render.yaml) is optional for a full-stack Blueprint. Never commit `.env` files or credentials.
 
 ## Checks
 

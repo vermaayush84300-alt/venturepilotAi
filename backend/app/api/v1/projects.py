@@ -1,17 +1,17 @@
-from typing import List, Optional
-from fastapi import APIRouter, Depends, Header, status
+from typing import List
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
+from backend.app.api.v1.auth import get_current_user
 from backend.app.database.session import get_db
-from backend.app.core.config import settings
+from backend.app.models.user import User
 from backend.app.schemas.project import ProjectCreate, ProjectUpdate, ProjectResponse
 from backend.app.schemas.agent_schemas import StartupAnalysisResponse
 from backend.app.services.project_service import ProjectService
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
 
-def get_current_user_id(x_user_id: Optional[str] = Header(None)) -> str:
-    """Returns authenticated or demo user ID."""
-    return x_user_id or settings.DEFAULT_USER_ID
+def get_current_user_id(current_user: User = Depends(get_current_user)) -> str:
+    return str(current_user.id)
 
 @router.get("", response_model=List[ProjectResponse])
 def get_all_projects(

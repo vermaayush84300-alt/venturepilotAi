@@ -1,15 +1,14 @@
-from typing import Optional
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from backend.app.api.v1.auth import get_current_user
 from backend.app.database.session import get_db
-from backend.app.core.config import settings
 from backend.app.models.user import User
 from backend.app.schemas.user import UserResponse, UserUpdate
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
 
-def get_current_user_id(x_user_id: Optional[str] = Header(None)) -> str:
-    return x_user_id or settings.DEFAULT_USER_ID
+def get_current_user_id(current_user: User = Depends(get_current_user)) -> str:
+    return str(current_user.id)
 
 @router.get("", response_model=UserResponse)
 def get_user_profile(
@@ -18,15 +17,7 @@ def get_user_profile(
 ):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        # Auto-create default user if not exists
-        user = User(
-            id=user_id,
-            full_name=settings.DEFAULT_USER_NAME,
-            email=settings.DEFAULT_USER_EMAIL
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
+        raise HTTPException(status_code=404, detail="User profile not found.")
     return user
 
 @router.put("", response_model=UserResponse)
@@ -37,14 +28,7 @@ def update_user_profile(
 ):
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        user = User(
-            id=user_id,
-            full_name=settings.DEFAULT_USER_NAME,
-            email=settings.DEFAULT_USER_EMAIL
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
+        raise HTTPException(status_code=404, detail="User profile not found.")
         
     if profile_in.full_name is not None:
         user.full_name = profile_in.full_name.strip()

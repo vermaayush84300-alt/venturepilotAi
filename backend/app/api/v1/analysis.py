@@ -2,13 +2,14 @@ import json
 import uuid
 import asyncio
 from datetime import datetime
-from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, Header, HTTPException, status, BackgroundTasks, Request
+from typing import List, Dict, Any
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from backend.app.api.v1.auth import get_current_user
 from backend.app.database.session import get_db, SessionLocal
-from backend.app.core.config import settings
 from backend.app.models.project import Project
+from backend.app.models.user import User
 from backend.app.models.analysis import AnalysisRun, AgentRun, ResearchSource
 from backend.app.orchestrator.state import VentureState
 from backend.app.orchestrator.event_stream import event_manager
@@ -18,8 +19,8 @@ from backend.app.services.gemini_service import gemini_service
 
 router = APIRouter(tags=["Analysis"])
 
-def get_current_user_id(x_user_id: Optional[str] = Header(None)) -> str:
-    return x_user_id or settings.DEFAULT_USER_ID
+def get_current_user_id(current_user: User = Depends(get_current_user)) -> str:
+    return str(current_user.id)
 
 ALL_AGENTS = [
     "market_research",

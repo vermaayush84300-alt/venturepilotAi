@@ -24,16 +24,19 @@ def get_current_user(
             if user:
                 return user
                 
-    # 2. Check x-user-id header
-    if x_user_id:
+    # Development-only compatibility for the prototype frontend. Never trust
+    # a caller-supplied user ID in production.
+    if settings.APP_ENV != "production" and x_user_id:
         user = db.query(User).filter(User.id == x_user_id).first()
         if user:
             return user
             
-    # 3. Fallback to default user if existing, otherwise return 401
-    default_user = db.query(User).filter(User.id == settings.DEFAULT_USER_ID).first()
-    if default_user:
-        return default_user
+    # Preserve the original demo mode only for local development. In
+    # production, every protected route requires a valid bearer token.
+    if settings.APP_ENV != "production":
+        default_user = db.query(User).filter(User.id == settings.DEFAULT_USER_ID).first()
+        if default_user:
+            return default_user
         
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -93,7 +96,7 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
             detail="Invalid email or password."
         )
         
-    if user.hashed_password and not verify_password(login_in.password, user.hashed_password):
+    if not verify_password(login_in.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password."
@@ -127,6 +130,11 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.post("/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    if settings.APP_ENV == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password recovery is not configured for this deployment.",
+        )
     user = db.query(User).filter(User.email == req.email.lower().strip()).first()
     if not user:
         # Don't reveal account existence for security, return mock code for dev
@@ -138,6 +146,11 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
 
 @router.post("/reset-password")
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
+    if settings.APP_ENV == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Password recovery is not configured for this deployment.",
+        )
     user = db.query(User).filter(User.email == req.email.lower().strip()).first()
     if not user:
         raise HTTPException(status_code=400, detail="User account not found.")

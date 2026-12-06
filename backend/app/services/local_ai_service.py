@@ -28,6 +28,10 @@ class LocalAIService:
         timeout_seconds: float | None = None,
         response_format: dict | str | None = None,
     ) -> str:
+        if not settings.OLLAMA_BASE_URL:
+            raise LocalAIError(
+                "The local AI provider is not configured on this deployment. Set OLLAMA_BASE_URL to a reachable Ollama server."
+            )
         timeout = timeout_seconds or settings.OLLAMA_TIMEOUT_SECONDS
         request_timeout = httpx.Timeout(timeout, connect=min(5.0, timeout))
         try:
